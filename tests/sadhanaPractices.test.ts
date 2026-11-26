@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import { resolvePracticeReading } from '../src/services/sadhana/practiceReading';
 import {
   fetchActiveSadhanaPractices,
+  fetchActiveMeditationPractices,
   filterVisiblePractices,
+  groupPracticesByCategory,
+  getPracticeCoverImage,
   getLocalizedPracticeText,
   getPracticeMedia,
   getPracticePresentation,
@@ -13,6 +16,7 @@ import {
   isPracticeComplete,
   isSafePlayableUrl,
   normalizeSadhanaPractice,
+  PRACTICE_CATEGORIES,
   PracticeRuntimeState,
   SadhanaPractice,
 } from '../src/services/sadhana/practiceCatalog';
@@ -97,6 +101,33 @@ test('fetches and filters admin definitions using the active catalogue contract'
   assert.deepEqual(result.map(item => item.id), ['first', 'later']);
 });
 
+test('meditation catalogue reads only active, non-archived Admin meditation practices', async () => {
+  const categories: Array<string | undefined> = [];
+  const rows = [
+    { ...practice({ id: 'active-meditation', category: 'meditation', description: 'Quiet the mind', instructions: 'Sit gently',
+      difficulty: 'beginner', duration_minutes: 5, target_type: 'duration', target_count: 5, target_unit: 'minutes',
+      category_config: { meditation_style: 'guided', localized_content: { te: { instructions: 'తెలుగు' } } },
+      cover_image_url: null, guided_audio_url: null, ambient_audio_url: null }) },
+    { ...practice({ id: 'inactive-meditation', category: 'meditation', is_active: false }) },
+    { ...practice({ id: 'archived-meditation', category: 'meditation', archived_at: '2026-01-01T00:00:00Z' }) },
+    { ...practice({ id: 'active-japa', category: 'japa' }) },
+  ];
+  const result = await fetchActiveMeditationPractices(category => {
+    categories.push(category);
+    return Promise.resolve({ data: rows, error: null });
+  });
+  assert.deepEqual(categories, ['meditation']);
+  assert.deepEqual(result.map(item => item.id), ['active-meditation']);
+  assert.equal(result[0].cover_image_url, null);
+  assert.equal(result[0].guided_audio_url, null);
+  assert.equal(result[0].category_config.localized_content && getLocalizedPracticeText(result[0], 'instructions', 'te'), 'తెలుగు');
+});
+
+test('empty Admin meditation category is a successful empty catalogue', async () => {
+  const result = await fetchActiveMeditationPractices(() => Promise.resolve({ data: [], error: null }));
+  assert.deepEqual(result, []);
+});
+
 test('coalesces overlapping catalogue loads caused by effect replay', async () => {
   let reads = 0;
   const query = () => {
@@ -139,6 +170,21 @@ test('sorts visible definitions by display_order and then name', () => {
   assert.deepEqual(ordered.map(item => item.name), ['Alpha', 'Beta', 'Zulu']);
 });
 
+test('groups each Admin category independently and removes duplicate practice IDs', () => {
+  const rows = PRACTICE_CATEGORIES.map((category, index) => practice({
+    id: `category-${index}`,
+    name: category,
+    category,
+    display_order: index,
+  }));
+  const grouped = groupPracticesByCategory(filterVisiblePractices([...rows, rows[0]]));
+  assert.deepEqual(Object.keys(grouped), [...PRACTICE_CATEGORIES]);
+  for (const [index, category] of PRACTICE_CATEGORIES.entries()) {
+    assert.deepEqual(grouped[category].map(item => item.id), [`category-${index}`]);
+    assert.ok(grouped[category].every(item => item.category === category));
+  }
+});
+
 test('maps category fields and uses reviewed localized content without replacing the original mantra', () => {
   const item = practice({
     category_config: {
@@ -161,6 +207,81 @@ test('maps category fields and uses reviewed localized content without replacing
   assert.equal(presentation.scriptureName, 'Bhagavad Gita');
   assert.equal(presentation.startVerse, 10);
   assert.equal(getLocalizedPracticeText(item, 'meaning', 'ml'), 'Default meaning');
+});
+
+test('maps the Admin category configuration shapes without exposing malformed JSON', () => {
+  const definitions = [
+    practice({ category: 'meditation', category_config: {
+      meditation_style: 'breathing', is_guided: false, breathing_guidance: 'Breathe gently',
+      begin_instructions: 'Sit comfortably', end_instructions: 'Open your eyes',
+    } }),
+    practice({ category: 'japa', target_type: 'duration', target_count: 15,
+      duration_minutes: 15, target_unit: 'repetitions', practice_mode: 'timer',
+      category_config: {
+      mantra_name: 'Maha Mantra', mantra_text: 'हरे कृष्ण', transliteration: 'Hare Krishna',
+      meaning: 'A devotional mantra', count_preset: 108, counter_enabled: true,
+      mala_counter: true, counter_instructions: 'One full mantra per count',
+    } }),
+    practice({ category: 'mantra', category_config: {
+      mantra_name: 'Peace', mantra_text: 'ॐ शान्तिः', transliteration: 'Om Shanti',
+      meaning: 'Peace',
+    } }),
+    practice({ category: 'gratitude', category_config: {
+      prompts: ['What brought you peace?', 'Who helped you?'], allow_personal_reflection: true,
+    } }),
+    practice({ category: 'scripture_reading', category_config: {
+      scripture_id: 'scripture-id', scripture_name: 'Bhagavad Gita', chapter_id: 'chapter-id',
+      chapter_number: 2, start_verse: 10, end_verse: 12,
+    } }),
+  ];
+  const meditation = getPracticePresentation(definitions[0], 'en');
+  assert.equal(meditation.breathingGuidance, 'Breathe gently');
+  assert.equal(meditation.beginInstructions, 'Sit comfortably');
+  assert.equal(meditation.endInstructions, 'Open your eyes');
+  const japa = getPracticePresentation(definitions[1], 'en');
+  assert.equal(japa.mantraText, 'हरे कृष्ण');
+  assert.equal(japa.transliteration, 'Hare Krishna');
+  assert.equal(getRepetitionTarget(definitions[1]), 108);
+  const mantra = getPracticePresentation(definitions[2], 'en');
+  assert.equal(mantra.mantraText, 'ॐ शान्तिः');
+  assert.equal(mantra.mantraName, 'Peace');
+  const gratitude = getPracticePresentation(definitions[3], 'en');
+  assert.deepEqual(gratitude.prompts, ['What brought you peace?', 'Who helped you?']);
+  const scripture = getPracticePresentation(definitions[4], 'en');
+  assert.equal(scripture.scriptureName, 'Bhagavad Gita');
+  assert.equal(scripture.scriptureChapter, 2);
+  assert.equal(scripture.startVerse, 10);
+  assert.equal(scripture.endVerse, 12);
+
+  const malformed = normalizeSadhanaPractice({
+    ...definitions[3],
+    target_count: 100001,
+    duration_minutes: 1441,
+    category_config: { prompts: 'not an array', localized_content: ['not', 'an object'] },
+  })!;
+  assert.equal(malformed.target_count, null);
+  assert.equal(malformed.duration_minutes, null);
+  assert.deepEqual(getPracticePresentation(malformed, 'te').prompts, []);
+  assert.equal(getLocalizedPracticeText(malformed, 'instructions', 'te'), null);
+});
+
+test('uses all six Admin translation languages and safe base-content fallbacks', () => {
+  const languages = ['en', 'te', 'hi', 'kn', 'ta', 'ml'];
+  const item = practice({
+    instructions: 'Base instructions',
+    category_config: {
+      meaning: 'Base meaning',
+      localized_content: Object.fromEntries(languages.map(language => [language, {
+        meaning: `${language} meaning`,
+        instructions: `${language} instructions`,
+      }])),
+    },
+  });
+  for (const language of languages) {
+    assert.equal(getLocalizedPracticeText(item, 'meaning', `${language}-IN`), `${language} meaning`);
+    assert.equal(getLocalizedPracticeText(item, 'instructions', language), `${language} instructions`);
+  }
+  assert.equal(getLocalizedPracticeText(item, 'instructions', 'fr'), 'en instructions');
 });
 
 test('does not invent repetition targets and honors configured Japa presets only', () => {
@@ -235,4 +356,25 @@ test('audio playback does not increment repetition state and invalid media URLs 
   const afterAudioEnds = runtime({ audioCompleted: true });
   assert.equal(afterAudioEnds.repetitions, 0);
   assert.equal(isPracticeComplete(item, afterAudioEnds), false);
+});
+
+test('resolves Admin cover image and image media with a safe fallback', () => {
+  const image = 'https://media.example/cover.webp';
+  assert.equal(getPracticeCoverImage(practice({
+    cover_image_url: image,
+    media_type: 'image',
+    media_url: 'https://media.example/secondary.webp',
+  })), image);
+  assert.equal(getPracticeCoverImage(practice({
+    media_type: 'image',
+    media_url: image,
+  })), image);
+  assert.equal(getPracticeCoverImage(practice({
+    media_type: 'audio',
+    media_url: image,
+  })), null);
+  assert.equal(getPracticeCoverImage(practice({
+    media_type: 'image',
+    media_url: 'javascript:alert(1)',
+  })), null);
 });

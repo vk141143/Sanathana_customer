@@ -62,7 +62,7 @@ export function HomeHeroSequence({
       setFrameSource(finalFrame);
       return;
     }
-    if (!finalImageUrl || hasPlayed.current || hasFinished.current) return;
+    if (hasPlayed.current || hasFinished.current) return;
 
     const signalCompletion = () => {
       if (hasSignaledCompletion.current) return;
@@ -75,11 +75,11 @@ export function HomeHeroSequence({
     let startTime: number | null = null;
     let cached = preloadCache.current;
 
-    if (!cached || cached.finalImageUrl !== finalImageUrl) {
+    if (!cached) {
       const images: HTMLImageElement[] = [];
       const sources = reducedMotion
-        ? [HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1], finalImageUrl]
-        : [...HOME_HERO_FRAME_SOURCES, finalImageUrl];
+        ? [HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1]]
+        : [...HOME_HERO_FRAME_SOURCES];
       cached = {
         finalImageUrl,
         images,
@@ -91,6 +91,7 @@ export function HomeHeroSequence({
     cached.promise.then(results => {
       if (cancelled) return;
       if (results.some(loaded => !loaded)) {
+        setFrameSource(finalImageUrl || finalFrame);
         hasFinished.current = true;
         signalCompletion();
         return;
@@ -127,11 +128,11 @@ export function HomeHeroSequence({
       cancelled = true;
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
     };
-  }, [finalFrame, finalImageUrl, playAnimation, reducedMotion]);
+  }, [finalFrame, playAnimation, reducedMotion]);
 
   return (
     <img
-      src={frameSource ?? finalImageUrl}
+      src={frameSource ?? HOME_HERO_FRAME_SOURCES[0]}
       alt=""
       aria-hidden="true"
       draggable={false}

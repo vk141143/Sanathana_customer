@@ -165,36 +165,15 @@ const MilestoneDetailSheet: React.FC<MilestoneDetailSheetProps> = ({
               )}
             </div>
 
-            {/* Rewards */}
             {isUnlocked && (
-              <>
-                <div className="flex justify-between items-center">
-                  <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
-                    XP Reward
-                  </span>
-                  <span className="font-garamond text-lg text-[#D4AF37]">
-                    +{achievement.requiredStreak * 10} XP
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
-                    Badge
-                  </span>
-                  <span className="font-label-sm text-[11px] text-[#D4AF37] uppercase tracking-widest">
-                    {achievement.title}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
-                    Temple Reward
-                  </span>
-                  <span className="font-label-sm text-[11px] text-[#D4AF37] uppercase tracking-widest">
-                    Sacred Blessing
-                  </span>
-                </div>
-              </>
+              <div className="flex justify-between items-center">
+                <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
+                  Milestone
+                </span>
+                <span className="font-label-sm text-[11px] text-[#D4AF37] uppercase tracking-widest">
+                  {achievement.title}
+                </span>
+              </div>
             )}
           </div>
 
@@ -268,7 +247,7 @@ const HelpSheet: React.FC<HelpSheetProps> = ({ isOpen, onClose }) => {
                     <span className="text-[#D4AF37]">Requirement:</span> {achievement.requiredStreak} Day Streak
                   </p>
                   <p className="font-body-md text-[13px] text-[#d2c4b3]/70">
-                    <span className="text-[#D4AF37]">Reward:</span> +{achievement.requiredStreak * 10} XP & Badge
+                    <span className="text-[#D4AF37]">Streak:</span> {achievement.requiredStreak} days
                   </p>
                 </div>
               </div>

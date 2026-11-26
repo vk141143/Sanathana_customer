@@ -60,9 +60,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pt-20 pb-36 max-w-lg mx-auto relative">
+    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] app-header-page pb-36 max-w-lg mx-auto relative">
       <Header
-        title="SANATANA"
+        title="Harived"
         onNotificationClick={() => {}}
         onTabChange={onTabChange}
       />

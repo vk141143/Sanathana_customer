@@ -1,6 +1,12 @@
 # Meditation, Chant and Sadhana direct-access architecture audit
 
-## Status
+## Current status (2026-11-08)
+
+Meditation and Chant catalogues read directly from Supabase using published/active filters. Private Meditation history and session operations use the existing Netlify Function; private Chant history, session, favourite, and administration operations remain on the existing Express API. Firebase ID tokens are verified server-side, and the private Supabase service-role key remains server-only. `netlify.toml` maps `/api/meditation/*` and `/api/tts/translation-audio` to their functions. Local development uses Vite for the frontend and the Express API for legacy operations. The local `.env.local` was checked without displaying credentials: `SUPABASE_SERVICE_ROLE_KEY` is absent, which is an explicit 503 condition for private Meditation operations. The Netlify Meditation Function still requires its server-only runtime configuration.
+
+The audit below records the repository/auth/RLS findings. In particular, the legacy Meditation private-table DDL and RLS policies are not checked into this repository; direct browser access to those tables is therefore not safe to assume. The Chant migration explicitly revokes browser access to private session/identity tables and grants the service role; direct browser history access is not supported.
+
+## Original pre-change audit status
 
 Implementation is blocked at the identity/schema verification required by sections 3 and 4 of the supplied brief. The new attachment contains the instructions only, not the promised authoritative schema, policies or authentication configuration. This audit describes repository evidence, not verified live database state.
 
@@ -22,14 +28,14 @@ Passing a Firebase UID to `.eq(...)` is not authentication or an ownership polic
 
 | Customer flow / caller | Current endpoint | Existing database operation |
 | --- | --- | --- |
-| `MeditationView` via `services/meditationApi.ts` | GET `/api/meditation/library` | Select active/non-archived meditation rows from `sadhana_practices`; read published categories, translations, audio, stages; read phases, daily recommendations and stage assignments |
-| Meditation history; Sadhana overview; Journey | GET `/api/meditation/history?page=N` | Select `user_meditation_sessions` ordered by `started_at`, 20 per page; select preferences, progress and reflections filtered by verified `firebase_uid` |
+| `MeditationView` library | Direct Supabase query to `sadhana_practices` | Select active/non-archived `category = 'meditation'` rows using the shared `PRACTICE_COLUMNS`; translate only the existing Sadhana `category_config.localized_content` fields |
+| Meditation history; Sadhana overview; Journey | `/api/meditation/history?page=N`, rewritten to the Netlify `meditation` Function | Existing Firebase Admin verification and privileged selects from `user_meditation_sessions`, preferences, progress and reflections; session pages remain 20 rows |
 | Meditation preferences | POST `/api/meditation/preferences` | Upsert `user_meditation_preferences`, conflict key `firebase_uid`; validate language, duration, type and boolean preferences |
 | Meditation start | POST `/api/meditation/sessions` | Verify published practice and configured duration; upsert `user_meditation_sessions` with `firebase_uid`, `practice_id`, `session_type`, `planned_duration_seconds`, `client_session_key`; deduplicate on `(firebase_uid,client_session_key)` |
 | Meditation recovery | GET `/api/meditation/sessions/:id` | Select by session `id` AND verified `firebase_uid` |
 | Meditation heartbeat/pause/resume/complete/abandon | POST `/api/meditation/sessions/:id/action` | RPC `meditation_session_action(p_firebase_uid,p_session_id,p_action,p_version,p_position_seconds)`; returned session, awarded XP and progress consumed by UI |
 | Meditation reflection | PUT `/api/meditation/sessions/:id/reflection` | Verify owned completed session; upsert `user_meditation_reflections` with `firebase_uid`, `meditation_session_id`, `mood`, `reflection_text`, `intention_text`; conflict key `meditation_session_id` |
-| Chant private data; `App.tsx`; `ChantHomeSection`; Sadhana overview; Journey | GET `/api/chant/me?page=N` | Resolve/create Chant identity; select owned `chant_sessions` (20/page), favourites, `chant_daily_stats` (90 rows), resumable sessions (10); RPC `chant_customer_totals`; separately determine admin role |
+| Chant private data; `App.tsx`; `ChantHomeSection`; Sadhana overview; Journey | GET `/api/chant/me?page=N`, handled by the existing Express `chantRouter` | Resolve/create Chant identity; select owned `chant_sessions` (20/page), favourites, `chant_daily_stats` (90 rows), resumable sessions (10); RPC `chant_customer_totals`; separately determine admin role |
 | Chant favourite | PUT/DELETE `/api/chant/favourites/:id` | Upsert/delete `user_chant_favourites` by mapped `user_id` and `chant_id`; validate publication before insertion |
 | Chant start | POST `/api/chant/sessions` | Validate published chant/translation and target; upsert `chant_sessions` with mapped `user_id`, `chant_id`, `target_count`, `client_session_key`, `language_code`; deduplicate on `(user_id,client_session_key)` and verify retry configuration |
 | Chant tap/undo/heartbeat/pause/resume/complete/abandon | POST `/api/chant/sessions/:id/action` | RPC `chant_session_action(p_user,p_session,p_action,p_version,p_reflection)` handles locked/versioned updates, timestamps and active duration |
@@ -37,7 +43,7 @@ Passing a Firebase UID to `.eq(...)` is not authentication or an ownership polic
 | Sadhana / practice-based Japa catalogue | Already direct Supabase | `practiceCatalog.ts` / `practiceChant.ts`: active/non-archived `sadhana_practices`; its table DDL/RLS is absent |
 | Legacy Sadhana engine | Already direct Supabase | Select/upsert `sadhana_progress` by supplied `user_id`; no authenticated identity resolution is performed by the engine |
 
-No Meditation favourites persistence endpoint/table definition was found in the inspected implementation. Its intended table and ownership must be supplied rather than invented. Catalogue Japa's visit-only counter and legacy persisted Chant sessions are distinct flows; practice IDs cannot be substituted for `chants.id`.
+No Meditation favourites persistence endpoint/table definition was found in the inspected implementation. Its intended table and ownership must be supplied rather than invented. Catalogue Japa's visit-only counter and legacy persisted Chant sessions are distinct flows; practice IDs cannot be substituted for `chants.id`. Chant administration endpoints (`/api/chant/admin/*`, including content writes and R2 uploads) also use the existing Express `chantRouter`, with Firebase verification and server-side admin binding checks.
 
 ## RLS and grants audit
 
@@ -95,7 +101,8 @@ Provide schema-only SQL/migrations (no user rows, secrets or tokens), including:
 
 ## Remaining server dependencies
 
-- Private Meditation and Chant customer operations remain on Express until the blockers are resolved.
+- Private Meditation customer operations use the Netlify `meditation` Function in production and Express in local `npm run dev`; the server-only Supabase key and Firebase project ID must be configured for the function runtime.
+- Private Chant customer operations remain on Express until the Chant identity and RLS blockers are resolved.
 - Chant admin CRUD, customer/admin analytics and R2 uploads use privileged operations and must retain their backend/service-role configuration unless separately migrated.
 - `/api/guidance` requires the Gemini secret. Translation TTS uses Firebase Admin verification, Sarvam and storage credentials; it uses the Supabase anon key rather than the service-role key. These unrelated server features must remain intact.
 - `npm run dev` currently starts Express + Vite. `build:frontend` already exists. A frontend-only `dev:frontend` command can be added when implementing the verified migration; running Vite alone today does not make private sessions functional.

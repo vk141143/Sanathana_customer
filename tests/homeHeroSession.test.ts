@@ -55,7 +55,7 @@ test('the golden mandala circles are removed while the Krishna hero sequence rem
   const heroSequence = readFileSync(new URL('../src/components/HomeHeroSequence.tsx', import.meta.url), 'utf8');
   const styles = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.match(homeView, /<HomeHeroSequence/);
-  assert.match(homeView, /heroBannerImage \|\| !runHeroAnimation/);
+  assert.doesNotMatch(homeView, /heroBannerImage \|\| !runHeroAnimation/);
   assert.match(homeView, /playAnimation={runHeroAnimation}/);
   assert.match(heroSequence, /HOME_HERO_FRAME_SOURCES\[HOME_HERO_FRAME_SOURCES\.length - 1\]/);
   assert.doesNotMatch(homeView, /function HomeMandala|<HomeMandala\s*\/>/);

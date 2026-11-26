@@ -1,3 +1,4 @@
+import { registerAudioFocus } from './audioFocus';
 export interface SlokaAudioSource {
   audioUrl?: string | null;
   audioR2Path?: string | null;
@@ -164,6 +165,7 @@ export class SlokaAudioPlayer {
       this.fail(operation, slokaId, null);
       return;
     }
+    registerAudioFocus(audio);
     this.audio = audio;
     audio.preload = 'none';
     audio.onplaying = () => {

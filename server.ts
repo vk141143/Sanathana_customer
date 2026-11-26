@@ -1,19 +1,15 @@
+import { createSadhanaXpRouter } from './server/sadhanaXp/router';
+import { createAuthRouter } from './server/auth/router';
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
-import { chantConfigurationIssue, createChantRouter } from './server/chantRouter';
 import { createHarvedCorsMiddleware } from './server/cors';
 import { createSarvamTtsRouter } from './server/sarvamTtsRouter';
 import { createSarvamTtsDependencies } from './server/sarvamTtsDependencies';
-import { createMeditationRouter, meditationConfigurationIssue } from './server/meditationRouter';
 
 dotenv.config({ path: ['.env.local', '.env'] });
-const chantSetupIssue = chantConfigurationIssue();
-if (chantSetupIssue) console.warn(`Private Chant features unavailable (public catalogue uses Supabase directly): ${chantSetupIssue}`);
-const meditationSetupIssue = meditationConfigurationIssue();
-if (meditationSetupIssue) console.warn(`Meditation features unavailable: ${meditationSetupIssue}`);
 
 let aiClient: GoogleGenAI | null = null;
 
@@ -41,8 +37,8 @@ async function startServer() {
 
   app.use(createHarvedCorsMiddleware());
   app.use(express.json());
-  app.use('/api/chant', createChantRouter());
-  app.use('/api/meditation', createMeditationRouter());
+  app.use('/api/auth', createAuthRouter());
+  app.use('/api/sadhana-xp', createSadhanaXpRouter());
 
   app.use('/api/tts', createSarvamTtsRouter(createSarvamTtsDependencies()));
 

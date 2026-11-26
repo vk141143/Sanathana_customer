@@ -30,7 +30,7 @@ test('adapter retains source fields in five stable sections and does not fabrica
   assert.ok(getReadingStages({...topic,gita_translation:'Translated source'})[1].blocks.some(b=>b.text==='Translated source'));
 });
 
-test('reader arrows, boundaries, empty states, topic reset, back and five-position navigation work', async () => {
+test('reader arrows, boundaries, empty states, topic reset, back and six-position navigation work', async () => {
   const dom = new JSDOM('<div id="root"></div>');
   const previous = {window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:(globalThis as any).IS_REACT_ACT_ENVIRONMENT};
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
@@ -53,9 +53,11 @@ test('reader arrows, boundaries, empty states, topic reset, back and five-positi
     await act(async()=>root.render(<EmotionHealingPage emotion={topic} topicKind="healing" onBack={()=>{}}/>));
     await click('Next section'); assert.equal(host.querySelector('h2')?.textContent,'Relevant Spiritual Wisdom');
     await act(async()=>root.render(<BottomNav currentTab="explore" onTabChange={value=>{tab=value}}/>));
-    const buttons=host.querySelectorAll('button'); assert.equal(buttons.length,5);
+    const buttons=host.querySelectorAll('button'); assert.equal(buttons.length,6);
     assert.equal(buttons[2].getAttribute('aria-label'),'Explore divine guidance');
-    await act(async()=>buttons[2].click()); assert.equal(tab,'explore');
+    await act(async()=>buttons[2].click()); assert.equal(tab,''); // Current tab must not reopen the screen.
+    assert.equal(buttons[2].getAttribute('data-expanded'),'true');
+    await act(async()=>buttons[0].click()); assert.equal(tab,'home');
   } finally {await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,previous);}
 });
 
@@ -63,4 +65,3 @@ test('album retains original grid dimensions, artwork and typography with existi
   const source=readFileSync('src/components/ExploreView.tsx','utf8');
   for(const value of ['grid grid-cols-2 gap-4','h-36 rounded-[24px]','golden-border','outside_image_url || em.card_image_url','absolute bottom-4 left-4','text-base text-[#f2c377] font-cinzel font-bold tracking-wider',".eq('is_active', true).order('sort_order')"]) assert.ok(source.includes(value),value);
 });
-

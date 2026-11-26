@@ -31,9 +31,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pt-24 pb-36 px-5 max-w-lg mx-auto relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] app-header-profile pb-36 px-5 max-w-lg mx-auto relative overflow-x-hidden">
       <Header
-        title="SANATANA"
+        title="Harived"
         onNotificationClick={() => {}}
         onTabChange={onTabChange}
       />
@@ -194,7 +194,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {/* Settings */}
             <button
-              onClick={() => alert('SANATANA Preferences & Audio Synthesizer settings.')}
+              onClick={() => alert('Harived Preferences & Audio Synthesizer settings.')}
               className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-[#353534]/20 transition-colors group text-left"
             >
               <div className="flex items-center gap-3">

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { normalizeSadhanaPractice, PRACTICE_COLUMNS, getPracticeMedia, isMalaCounterEnabled, isSafePlayableUrl, type SadhanaPractice } from '../services/sadhana/practiceCatalog';
+import { getLocalizedPracticeText, normalizeSadhanaPractice, PRACTICE_COLUMNS, getPracticeCoverImage, getPracticeMedia, isMalaCounterEnabled, type SadhanaPractice } from '../services/sadhana/practiceCatalog';
 
 export type ChantPractice = SadhanaPractice & { category:'mantra'|'japa'; created_at:string|null; updated_at:string|null };
 export const CHANT_PRACTICE_COLUMNS = `${PRACTICE_COLUMNS},created_at,updated_at`;
@@ -16,13 +16,13 @@ export function normalizeChantPractice(value:unknown):ChantPractice|null {
 
 export function practiceChantContent(practice:ChantPractice,language:string) {
   const config=practice.category_config;
-  const selected=record(record(config.localized_content)[language.toLowerCase().split('-')[0]]);
+  const languageCode=language.trim().toLowerCase().split(/[-_]/)[0];
+  const selected=record(record(config.localized_content)[languageCode]);
   const localizedMeaning=text(selected.meaning),localizedInstructions=text(selected.instructions);
-  // Base content has no declared language; never label it as the requested language.
   return {
     mantraName:text(config.mantra_name),originalText:text(config.mantra_text),transliteration:text(config.transliteration),
-    meaning:localizedMeaning??text(config.meaning),meaningIsLocalized:!!localizedMeaning,
-    instructions:localizedInstructions??practice.instructions,instructionsAreLocalized:!!localizedInstructions,
+    meaning:getLocalizedPracticeText(practice,'meaning',languageCode),meaningIsLocalized:!!localizedMeaning,
+    instructions:getLocalizedPracticeText(practice,'instructions',languageCode),instructionsAreLocalized:!!localizedInstructions,
     counterInstructions:text(config.counter_instructions),
   };
 }
@@ -35,8 +35,7 @@ export function practiceChantCounter(practice:ChantPractice) {
 }
 
 export function practiceChantArtwork(practice:ChantPractice) {
-  if(isSafePlayableUrl(practice.cover_image_url))return practice.cover_image_url;
-  return practice.media_type && /image/i.test(practice.media_type) && isSafePlayableUrl(practice.media_url)?practice.media_url:null;
+  return getPracticeCoverImage(practice);
 }
 export {getPracticeMedia as practiceChantMedia};
 

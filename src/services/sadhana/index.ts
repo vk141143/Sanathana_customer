@@ -5,12 +5,11 @@
 // ============================================================
 
 export {
-  // Core action
+  // Core action (stub — XP writes are server-side only)
   recordPractice,
 
   // DB helpers
   loadProgress,
-  saveProgress,
 
   // Pure calculation helpers (no DB)
   calculateXP,

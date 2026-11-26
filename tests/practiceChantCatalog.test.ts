@@ -44,6 +44,12 @@ test('confirmed Hare Krishna record shape retains duration, 108-count preset, si
   assert.equal(practice.id,japa.id);assert.equal(practice.target_count,15);assert.equal(practice.duration_minutes,15);
   assert.equal(practiceChantCounter(practice).target,108);assert.equal(practiceChantCounter(practice).malaEnabled,true);
   for(const lang of ['en','hi','kn','ml','ta','te'])assert.equal(practiceChantContent(practice,lang).meaning,`${lang} meaning`);
+  const partial=normalizeChantPractice({...japa,category_config:{meaning:'Base meaning',localized_content:{en:{meaning:'English meaning',instructions:'English instructions'},te:{instructions:'Telugu instructions'}}}})!;
+  assert.equal(practiceChantContent(partial,'te-IN').meaning,'English meaning');
+  assert.equal(practiceChantContent(partial,'te-IN').meaningIsLocalized,false);
+  assert.equal(practiceChantContent(partial,'te-IN').instructions,'Telugu instructions');
+  assert.equal(practiceChantContent(partial,'ml').instructions,'English instructions');
+  assert.equal(practiceChantContent(partial,'fr').meaning,'English meaning');
   assert.deepEqual(practiceChantMedia(practice),[]);
   for(const config of [null,[],false,'invalid'])assert.deepEqual(normalizeChantPractice({...japa,category_config:config})?.category_config,{});
 });

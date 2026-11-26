@@ -60,8 +60,6 @@ export interface PracticeRuntimeState {
   manuallyCompleted: boolean;
 }
 
-// Only columns on public.sadhana_practices. Meditation runtime defaults below
-// are not columns on this table and must not enter the shared SELECT.
 export const PRACTICE_COLUMNS = [
   'id',
   'name',
@@ -92,11 +90,6 @@ export const PRACTICE_COLUMNS = [
   'is_active',
   'archived_at',
 ].join(',');
-type PracticeQueryResult = {
-  data: unknown[] | null;
-  error: { code?: string; message: string; details?: string; hint?: string } | null;
-};
-type PracticeQuery = () => PromiseLike<PracticeQueryResult>;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -110,7 +103,17 @@ const optionalNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 const stringList = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+      .map(item => item.trim()).filter(Boolean)
+    : [];
+
+const boundedInteger = (value: unknown, minimum: number, maximum: number): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= maximum
+    ? value
+    : null;
+
+const SUPPORTED_CONTENT_LANGUAGES = new Set(['en', 'te', 'hi', 'kn', 'ta', 'ml']);
 
 export function normalizeSadhanaPractice(value: unknown): SadhanaPractice | null {
   const row = asRecord(value);
@@ -132,9 +135,9 @@ export function normalizeSadhanaPractice(value: unknown): SadhanaPractice | null
     difficulty: optionalString(row.difficulty),
     practice_mode: optionalString(row.practice_mode),
     target_type: optionalString(row.target_type),
-    target_count: optionalNumber(row.target_count),
+    target_count: boundedInteger(row.target_count, 1, 100000),
     target_unit: optionalString(row.target_unit),
-    duration_minutes: optionalNumber(row.duration_minutes),
+    duration_minutes: boundedInteger(row.duration_minutes, 1, 1440),
     completion_rule: optionalString(row.completion_rule) as CompletionRule | null,
     time_of_day: optionalString(row.time_of_day),
     is_featured: row.is_featured === true,
@@ -159,55 +162,32 @@ export function normalizeSadhanaPractice(value: unknown): SadhanaPractice | null
     has_ambient_audio: row.has_ambient_audio === true,
     has_bell: row.has_bell !== false,
     allow_silent_mode: row.allow_silent_mode !== false,
-    display_order: optionalNumber(row.display_order) ?? 0,
+    display_order: boundedInteger(row.display_order, 0, 1000000) ?? 0,
     is_active: row.is_active === true,
     archived_at: optionalString(row.archived_at),
   };
 }
 
 export function filterVisiblePractices(practices: SadhanaPractice[]): SadhanaPractice[] {
-  return practices
-    .filter(practice => practice.is_active && practice.archived_at === null)
-    .sort((left, right) => left.display_order - right.display_order || left.name.localeCompare(right.name));
-}
-
-const defaultPracticeQuery: PracticeQuery = async () => {
-  const { supabase } = await import('../../lib/supabase');
-  return supabase
-    .from('sadhana_practices')
-    .select(PRACTICE_COLUMNS)
-    .eq('is_active', true)
-    .is('archived_at', null)
-    .order('display_order', { ascending: true })
-    .order('name', { ascending: true });
-};
-
-export async function fetchActiveSadhanaPractices(
-  query: PracticeQuery = defaultPracticeQuery,
-): Promise<SadhanaPractice[]> {
-  const pending = activeCatalogRequests.get(query);
-  if (pending) return pending;
-  const request = (async () => {
-    const { data, error } = await query();
-
-    if (error) {
-      console.error('Sadhana practice catalogue fetch failed:', { operation: 'active Sadhana list', code: error.code, message: error.message, details: error.details, hint: error.hint });
-      throw new Error('Unable to load Sadhana practices. Please retry.');
+  const unique = new Map<string, SadhanaPractice>();
+  for (const practice of practices) {
+    if (practice.is_active && practice.archived_at === null && !unique.has(practice.id)) {
+      unique.set(practice.id, practice);
     }
-
-    return filterVisiblePractices((data ?? [])
-      .map(normalizeSadhanaPractice)
-      .filter((practice): practice is SadhanaPractice => practice !== null));
-  })();
-  activeCatalogRequests.set(query, request);
-  try {
-    return await request;
-  } finally {
-    if (activeCatalogRequests.get(query) === request) activeCatalogRequests.delete(query);
   }
+  return [...unique.values()]
+    .sort((left, right) => left.display_order - right.display_order ||
+      left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
 }
 
-const activeCatalogRequests = new Map<PracticeQuery, Promise<SadhanaPractice[]>>();
+export function groupPracticesByCategory(
+  practices: SadhanaPractice[],
+): Record<PracticeCategory, SadhanaPractice[]> {
+  const grouped = Object.fromEntries(PRACTICE_CATEGORIES.map(category => [category, []])) as
+    Record<PracticeCategory, SadhanaPractice[]>;
+  for (const practice of practices) grouped[practice.category].push(practice);
+  return grouped;
+}
 
 export function getLocalizedPracticeText(
   practice: SadhanaPractice,
@@ -215,8 +195,10 @@ export function getLocalizedPracticeText(
   preferredLanguage: string,
 ): string | null {
   const localizedContent = asRecord(practice.category_config.localized_content);
-  const baseLanguage = preferredLanguage.split('-')[0];
-  const languageContent = asRecord(localizedContent[preferredLanguage] ?? localizedContent[baseLanguage]);
+  const language = preferredLanguage.trim().toLowerCase().split(/[-_]/)[0];
+  const languageContent = SUPPORTED_CONTENT_LANGUAGES.has(language)
+    ? asRecord(localizedContent[language])
+    : {};
   const localized = optionalString(languageContent[field]);
   if (localized) return localized;
   const english = optionalString(asRecord(localizedContent.en)[field]);
@@ -238,7 +220,7 @@ export function getPracticeTarget(practice: SadhanaPractice): { value: number; u
   if (practice.target_type === 'repetitions' || practice.target_type === 'entries' ||
       practice.target_type === 'verses' || practice.target_type === 'chapters') {
     const preset = practice.category === 'japa' && practice.category_config.counter_enabled === true
-      ? optionalNumber(practice.category_config.count_preset)
+      ? boundedInteger(practice.category_config.count_preset, 1, 100000)
       : null;
     const count = practice.target_count ?? preset;
     return count === null || !Number.isSafeInteger(count) || count <= 0 ? null : {
@@ -289,15 +271,13 @@ export function isCounterEnabled(practice: SadhanaPractice): boolean {
 
 export function getRepetitionTarget(practice: SadhanaPractice): number | null {
   const value = practice.target_type === 'repetitions'
-    ? practice.target_count ?? optionalNumber(practice.category_config.count_preset)
-    : optionalNumber(practice.category_config.count_preset);
-  return value !== null && Number.isSafeInteger(value) && value > 0 ? value : null;
+    ? practice.target_count ?? boundedInteger(practice.category_config.count_preset, 1, 100000)
+    : boundedInteger(practice.category_config.count_preset, 1, 100000);
+  return boundedInteger(value, 1, 100000);
 }
 
 export function isMalaCounterEnabled(practice: SadhanaPractice): boolean {
-  const value = practice.category_config.mala_counter;
-  if (value === true) return true;
-  return asRecord(value).enabled === true;
+  return practice.category === 'japa' && practice.category_config.mala_counter === true;
 }
 
 export function isSafePlayableUrl(value: unknown): value is string {
@@ -320,6 +300,13 @@ export function getPracticeMedia(practice: SadhanaPractice): Array<{ label: stri
   return media;
 }
 
+export function getPracticeCoverImage(practice: SadhanaPractice): string | null {
+  if (isSafePlayableUrl(practice.cover_image_url)) return practice.cover_image_url;
+  return practice.media_type === 'image' && isSafePlayableUrl(practice.media_url)
+    ? practice.media_url
+    : null;
+}
+
 export function getPracticePresentation(practice: SadhanaPractice, preferredLanguage = 'en') {
   const config = practice.category_config;
   return {
@@ -339,3 +326,59 @@ export function getPracticePresentation(practice: SadhanaPractice, preferredLang
     media: getPracticeMedia(practice),
   };
 }
+
+type PracticeQueryResult = {
+  data: unknown[] | null;
+  error: { code?: string; message: string; details?: string; hint?: string } | null;
+};
+type PracticeQuery = (category?: PracticeCategory) => PromiseLike<PracticeQueryResult>;
+
+const defaultPracticeQuery: PracticeQuery = async category => {
+  const { supabase } = await import('../../lib/supabase');
+  let query = supabase
+    .from('sadhana_practices')
+    .select(PRACTICE_COLUMNS)
+    .eq('is_active', true)
+    .is('archived_at', null);
+  if (category) query = query.eq('category', category);
+  return query.order('display_order', { ascending: true }).order('name', { ascending: true });
+};
+
+export async function fetchActiveSadhanaPractices(
+  query: PracticeQuery = defaultPracticeQuery,
+  category?: PracticeCategory,
+): Promise<SadhanaPractice[]> {
+  let requestsByCategory = activeCatalogRequests.get(query);
+  if (!requestsByCategory) {
+    requestsByCategory = new Map();
+    activeCatalogRequests.set(query, requestsByCategory);
+  }
+  const requestKey = category ?? '*';
+  const pending = requestsByCategory.get(requestKey);
+  if (pending) return pending;
+  const request = (async () => {
+    const { data, error } = await query(category);
+
+    if (error) {
+      console.error('Sadhana practice catalogue fetch failed:', { operation: 'active Sadhana list', code: error.code, message: error.message, details: error.details, hint: error.hint });
+      throw new Error('Unable to load Sadhana practices. Please retry.');
+    }
+
+    return filterVisiblePractices((data ?? [])
+      .map(normalizeSadhanaPractice)
+      .filter((practice): practice is SadhanaPractice =>
+        practice !== null && (!category || practice.category === category)));
+  })();
+  requestsByCategory.set(requestKey, request);
+  try {
+    return await request;
+  } finally {
+    if (requestsByCategory.get(requestKey) === request) requestsByCategory.delete(requestKey);
+  }
+}
+
+export function fetchActiveMeditationPractices(query?: PracticeQuery): Promise<SadhanaPractice[]> {
+  return fetchActiveSadhanaPractices(query, 'meditation');
+}
+
+const activeCatalogRequests = new Map<PracticeQuery, Map<string, Promise<SadhanaPractice[]>>>();

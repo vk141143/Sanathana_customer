@@ -24,7 +24,8 @@ export const GratitudeModal: React.FC<GratitudeModalProps> = ({ isOpen, onClose,
     event.preventDefault();
     if (saving || !text.trim() || text.length > 2000) return;
     setSaving(true); setError('');
-    try { await onSaveGratitude(text.trim()); setText(''); setSaved(true); }
+    try { await onSaveGratitude(text.trim()); setText(''); setSaved(true);
+    }
     catch { setError('Your entry could not be saved. Your writing is still here; please retry.'); }
     finally { setSaving(false); }
   };
@@ -46,6 +47,6 @@ export const GratitudeModal: React.FC<GratitudeModalProps> = ({ isOpen, onClose,
       <div className="sadhana-journal-actions"><button className="sadhana-primary" type="submit" disabled={saving || !text.trim()}>{saving ? 'Saving your reflection…' : 'Save my gratitude'}</button></div>
     </form>
     <details open={saved}><summary>My reflections · {entries.length}</summary>{entries.length ? [...entries].reverse().map((entry,index) => <article key={`${entry.date}-${index}`}><time>{entry.date}</time><p>{entry.blessing}</p></article>) : <p>Your first reflection is a beautiful place to begin.</p>}</details>
-    <p className="sadhana-footnote">Your journal uses this app's existing device storage.</p>
+    <p className="sadhana-footnote">Your journal uses this app's existing device storage. These entries do not yet have account-backed XP confirmation.</p>
   </div></div>;
 };

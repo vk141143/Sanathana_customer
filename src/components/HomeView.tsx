@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { UserProfile, NavTab } from '../types';
+import { cache } from '../lib/cache';
+import { publicContent } from '../lib/publicContentCache';
+import { ContentSkeleton } from './ContentSkeleton';
 import { supabase } from '../lib/supabase';
-import { DevotionalAudioView } from './audio/DevotionalAudioView';
-import { InnerFlameGateway } from './InnerFlameGateway';
-import { ChantHomeSection } from './chant/ChantHomeSection';
+const InnerFlameGateway = lazy(() => import('./InnerFlameGateway').then(m => ({ default: m.InnerFlameGateway })));
+const ChantHomeSection = lazy(() => import('./chant/ChantHomeSection').then(m => ({ default: m.ChantHomeSection })));
 import { HomeHeroSequence } from './HomeHeroSequence';
 import type { HomeRevealPhase } from '../lib/homeHeroSession';
 
@@ -55,17 +57,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onHeroAnimationStarted,
   onRevealComplete,
 }) => {
-  const [showAudio, setShowAudio] = useState(false);
   const [runHeroAnimation] = useState(playInitialHeroAnimation);
   const [revealPhase, setRevealPhase] = useState<HomeRevealPhase>(initialRevealPhase);
-  const [dailyQuote, setDailyQuote] = useState<DailyQuote | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(true);
+  const quoteKey = `home_quote_${new Date().toISOString().slice(0, 10)}`;
+  const [dailyQuote, setDailyQuote] = useState<DailyQuote | null>(() => cache.get<DailyQuote>(quoteKey));
+  const [quoteError, setQuoteError] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(() => cache.get(quoteKey) === null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [continueReading, setContinueReading] = useState<ContinueReadingInfo | null>(null);
   const [showExplanationModal, setShowExplanationModal] = useState(false);
   const [heroBannerImage, setHeroBannerImage] = useState<string | null>(null);
   const userIdRef = useRef<string | null>(null);
-  const currentQuoteTitle = useRef<string | null>(null);
   const homeRevealed = revealPhase !== 'pending';
   const revealCompletedRef = useRef(homeRevealed);
 
@@ -81,35 +83,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [onRevealComplete]);
 
   const fetchQuote = useCallback(async () => {
-    const today = new Date().toISOString().split('T')[0];
-    const { data: scheduled } = await supabase
-      .from('quote_schedules')
-      .select('title, sloka, source')
-      .eq('status', 'published')
-      .eq('scheduled_date', today)
-      .order('scheduled_datetime', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (scheduled) {
-      if (currentQuoteTitle.current !== scheduled.title) {
-        currentQuoteTitle.current = scheduled.title;
-        setDailyQuote({ title: scheduled.title, sanskrit: scheduled.sloka, source: scheduled.source ?? '' });
-      }
-      setQuoteLoading(false);
-      return;
-    }
-    const { data: quoteData } = await supabase
-      .from('daily_quotes')
-      .select('title, sanskrit, source')
-      .eq('is_active', true)
-      .limit(1)
-      .maybeSingle();
-    if (quoteData && currentQuoteTitle.current !== quoteData.title) {
-      currentQuoteTitle.current = quoteData.title;
-      setDailyQuote(quoteData);
-    }
-    setQuoteLoading(false);
+    setQuoteError(false);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const quote = await publicContent<DailyQuote | null>(`home_quote_${today}`, async () => {
+        const scheduled = await supabase.from('quote_schedules').select('title, sloka, source')
+          .eq('status', 'published').eq('scheduled_date', today)
+          .order('scheduled_datetime', { ascending: false }).limit(1).maybeSingle();
+        if (scheduled.error) throw scheduled.error;
+        if (scheduled.data) return { title: scheduled.data.title, sanskrit: scheduled.data.sloka, source: scheduled.data.source ?? '' };
+        const result = await supabase.from('daily_quotes').select('title, sanskrit, source').eq('is_active', true).limit(1).maybeSingle();
+        if (result.error) throw result.error;
+        return result.data;
+      });
+      setDailyQuote(quote);
+    } catch { setQuoteError(true); }
+    finally { setQuoteLoading(false); }
   }, []);
 
   const fetchUnreadCount = useCallback(async (userId: string | null) => {
@@ -126,32 +115,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, []);
 
   useEffect(() => {
-    // Fetch banner image from Supabase
-    supabase
-      .from('banner_images')
-      .select('image_url')
-      .eq('is_active', true)
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.image_url) setHeroBannerImage(data.image_url);
-        else completeHomeReveal();
-      });
+    // Decorative remote content cannot gate the bundled Krishna sequence.
+    let active = true;
+    void publicContent('home_banner', async () => {
+      const result = await supabase.from('banner_images').select('image_url').eq('is_active', true).limit(1).maybeSingle();
+      if (result.error) throw result.error;
+      return result.data?.image_url ?? '';
+    }).then(url => { if (active) setHeroBannerImage(url); }).catch(() => {});
 
     fetchQuote();
-    (async () => {
-      let userId: string | null = null;
-      if (userEmail) {
-        const { data } = await supabase.from('users').select('id').eq('email', userEmail).maybeSingle();
-        userId = data?.id ?? null;
-        userIdRef.current = userId;
-      }
-      await fetchUnreadCount(userId);
-    })();
+    userIdRef.current = user.id ?? null;
+    void fetchUnreadCount(userIdRef.current);
     const handleVisibility = () => { if (document.visibilityState === 'visible') fetchQuote(); };
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [completeHomeReveal, fetchQuote, fetchUnreadCount, userEmail]);
+    return () => { active = false; document.removeEventListener('visibilitychange', handleVisibility); };
+  }, [completeHomeReveal, fetchQuote, fetchUnreadCount, user.id]);
 
   useEffect(() => {
     const channel = supabase
@@ -197,7 +175,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       case 'chant': onOpenChantingModal(); break;
       case 'gratitude': onOpenGratitudeModal(); break;
       case 'read': onTabChange('library'); break;
-      case 'music': setShowAudio(true); break;
+      case 'music': onTabChange('music'); break;
       case 'sadhana': onTabChange('sadhana'); break;
     }
   };
@@ -207,7 +185,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       className="home-view min-h-screen bg-[#080604] text-[#e5e7eb] font-garamond pb-28 max-w-md mx-auto relative select-none overflow-x-hidden"
       data-home-reveal={revealPhase}
     >
-      {showAudio && <DevotionalAudioView onBack={() => setShowAudio(false)} />}
 
       {/* ── KRISHNA HERO ─────────────────────────────────────────────────── */}
       <section
@@ -216,15 +193,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       >
         {/* Hero banner from Supabase */}
         <div className="absolute inset-0">
-          {heroBannerImage || !runHeroAnimation ? (
-            <HomeHeroSequence
-              finalImageUrl={heroBannerImage ?? ''}
-              onComplete={completeHomeReveal}
-              playAnimation={runHeroAnimation}
-            />
-          ) : (
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(160deg, #1a0e06 0%, #080604 100%)' }} />
-          )}
+          <HomeHeroSequence
+            finalImageUrl={heroBannerImage ?? ''}
+            onComplete={completeHomeReveal}
+            playAnimation={runHeroAnimation}
+          />
         </div>
         <div className="home-divine-glow" aria-hidden="true" />
 
@@ -247,7 +220,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* ── TOP HEADER ─────────────────────────────────────────────────── */}
         <header
-          className="home-reveal-hidden home-reveal-header absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-5 pt-5 pb-3"
+          className="home-reveal-hidden home-reveal-header absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-5 home-header-inset pb-3"
           aria-hidden={!homeRevealed}
           ref={element => {
             if (element) element.inert = !homeRevealed;
@@ -259,8 +232,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
             className="home-reveal-logo flex flex-col items-center gap-0.5 active:scale-90 transition-transform"
           >
             <img
-              src="/logo.png"
-              alt="Sanatana"
+              src="/logo3.png"
+              alt="Harived"
               style={{
                 width: 36,
                 height: 36,
@@ -284,7 +257,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 filter: 'drop-shadow(0 1px 6px rgba(212,168,95,0.4))',
               }}
             >
-              {'SANATANA'.split('').map((letter, index) => (
+              {'Harived'.split('').map((letter, index) => (
                 <span
                   key={`${letter}-${index}`}
                   className="home-title-letter"
@@ -343,8 +316,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </header>
 
-        <InnerFlameGateway onAction={handleLotusAction} revealPending={!homeRevealed} />
-        <ChantHomeSection onOpen={onOpenChantingModal} />
+        <Suspense fallback={null}><InnerFlameGateway onAction={handleLotusAction} revealPending={!homeRevealed} /></Suspense>
+        <Suspense fallback={null}><ChantHomeSection onOpen={onOpenChantingModal} /></Suspense>
       </section>
 
       {/* ── TODAY'S VERSE ─────────────────────────────────────────────────── */}
@@ -383,11 +356,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             <div className="home-verse-content">
               {quoteLoading ? (
-                <div className="space-y-3 animate-pulse">
-                  <div className="h-7 w-full rounded bg-[#d4a85f]/10" />
-                  <div className="h-7 w-4/5 mx-auto rounded bg-[#d4a85f]/10" />
-                  <div className="h-3 w-1/3 rounded bg-white/5 mt-4" />
-                </div>
+                <ContentSkeleton kind="quote" />
+              ) : quoteError && !dailyQuote ? (
+                <div role="alert"><p>Unable to load today's verse.</p><button onClick={() => { setQuoteLoading(true); void fetchQuote(); }}>Retry</button></div>
               ) : (
                 <>
                   <p
@@ -590,7 +561,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {
               label: 'SACRED MUSIC',
               sub: 'Divine melodies',
-              action: () => setShowAudio(true),
+              action: () => onTabChange('music'),
               color: 'from-[#1a0e06] to-[#0a0604]',
               accent: '#d4a85f',
             },

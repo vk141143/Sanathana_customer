@@ -1,22 +1,37 @@
-import { auth } from '../lib/firebase';
-import { supabase } from '../lib/supabase';
+import { getApiUrl } from '../lib/api';
+import { getSessionToken } from '../lib/auth';
 
-/** Keep the existing integration, but never silently accept a database failure. */
 export async function profileRequest(method: 'GET' | 'PUT', details?: { full_name: string; mobile: string }) {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in again to complete your profile.');
-  const fields = 'full_name,email,mobile,avatar_url,day_streak,books_read,events_count,chant_count';
-  const result = method === 'GET'
-    ? await supabase.from('users').select(fields).eq('firebase_uid', user.uid).maybeSingle()
-    : await supabase.from('users').upsert({
-        firebase_uid: user.uid, email: user.email, full_name: details?.full_name.trim(), mobile: details?.mobile.trim(),
-      }, { onConflict: 'firebase_uid' }).select(fields).single();
-  if (result.error) {
-    const code = result.error.code;
-    if (code === '23505') throw new Error('This email is linked to another profile. Please sign in with the original account or contact support.');
-    if (code === '42501') throw new Error('Account profile access was denied. Please contact support to check profile permissions.');
-    throw new Error(`Account profile could not be saved or loaded (${code || 'network error'}). Please retry.`);
+  const token = getSessionToken();
+  if (!token) throw new Error('Please sign in again to complete your profile.');
+
+  const res = await fetch(getApiUrl(method === 'GET' ? '/api/auth/me' : '/api/auth/profile'), {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(method === 'PUT' ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(method === 'PUT' && details ? { body: JSON.stringify({ fullName: details.full_name, mobile: details.mobile }) } : {}),
+    credentials: 'omit',
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Please sign in again to complete your profile.');
+    const j = await res.json().catch(() => ({}));
+    throw new Error(j.message || `Profile request failed (${res.status})`);
   }
-  if (auth.currentUser?.uid !== user.uid) throw new Error('Your account changed. Please sign in again.');
-  return result.data;
+
+  const data = await res.json();
+  // Normalise to the shape callers expect
+  if (method === 'PUT') return data.user ?? data;
+  return {
+    full_name: data.fullName,
+    email: data.email,
+    avatar_url: data.avatarUrl,
+    day_streak: data.dayStreak,
+    books_read: data.booksRead,
+    events_count: data.eventsCount,
+    chant_count: data.chantCount,
+  };
 }

@@ -1,0 +1,1140 @@
+
+> react-example@0.0.0 test
+> tsx --test tests/sarvamTts.test.ts tests/netlifyTts.test.ts tests/chant.test.ts tests/chantFlow.test.ts tests/chantReact.test.tsx tests/sadhanaPractices.test.ts tests/sadhanaNavigation.test.tsx tests/practiceSessions.test.ts tests/practiceSessionsRls.test.ts tests/meditationRouter.test.ts tests/meditationFunction.test.ts tests/meditationApi.test.ts tests/meditationConfig.test.ts tests/meditationView.test.tsx tests/slokaAudio.test.ts tests/homeHeroSequence.test.tsx tests/festivalData.test.ts tests/sacredScroll.test.tsx tests/homeHeroSession.test.ts tests/sadhanaRedesign.test.tsx tests/healingReader.test.tsx tests/registration.test.ts tests/practiceChantCatalog.test.ts --runInBand
+
+TAP version 13
+# Subtest: backend configuration rejects missing and public keys without exposing credentials
+ok 1 - backend configuration rejects missing and public keys without exposing credentials
+  ---
+  duration_ms: 6.315
+  type: 'test'
+  ...
+# Subtest: frontend coalesces effect replay, sends page zero and surfaces error bodies without retry loops
+ok 2 - frontend coalesces effect replay, sends page zero and surfaces error bodies without retry loops
+  ---
+  duration_ms: 66.7019
+  type: 'test'
+  ...
+# Subtest: frontend rejects signed-out calls without fetching and distinguishes account requests
+ok 3 - frontend rejects signed-out calls without fetching and distinguishes account requests
+  ---
+  duration_ms: 3.405
+  type: 'test'
+  ...
+# Subtest: frontend reports invalid JSON and preserves explicit history pages
+ok 4 - frontend reports invalid JSON and preserves explicit history pages
+  ---
+  duration_ms: 2.1715
+  type: 'test'
+  ...
+# Chant request failed: {
+#   requestId: '2a91967f-a03b-4030-ba12-512274a04feb',
+#   method: 'GET',
+#   path: '/me',
+#   status: 503,
+#   code: 'CHANT_NOT_CONFIGURED',
+#   operation: undefined,
+#   message: 'Chant backend is not configured. Please contact support.'
+# }
+# Subtest: missing private key returns 503 after authentication, not a page-zero or identity error
+ok 5 - missing private key returns 503 after authentication, not a page-zero or identity error
+  ---
+  duration_ms: 194.3873
+  type: 'test'
+  ...
+# Subtest: chant history pagination is zero-based and page zero is valid
+ok 6 - chant history pagination is zero-based and page zero is valid
+  ---
+  duration_ms: 1.3775
+  type: 'test'
+  ...
+# Subtest: GET /me?page=0 returns empty history and zero totals for a new user
+ok 7 - GET /me?page=0 returns empty history and zero totals for a new user
+  ---
+  duration_ms: 77.726
+  type: 'test'
+  ...
+# Subtest: GET /me?page=1 requests the second zero-based page
+ok 8 - GET /me?page=1 requests the second zero-based page
+  ---
+  duration_ms: 25.017
+  type: 'test'
+  ...
+# Chant request failed: {
+#   requestId: 'f2171cda-4c5f-4d06-8b29-3906fca1416f',
+#   method: 'GET',
+#   path: '/me',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Page must be a non-negative integer.'
+# }
+# Chant request failed: {
+#   requestId: '3cff2283-a28f-4107-93b7-081ce577237b',
+#   method: 'GET',
+#   path: '/me',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Page must be a non-negative integer.'
+# }
+# Subtest: GET /me rejects malformed pages and unauthenticated access with the right status
+ok 9 - GET /me rejects malformed pages and unauthenticated access with the right status
+  ---
+  duration_ms: 47.6069
+  type: 'test'
+  ...
+# Subtest: GET /me reports database and RLS failures safely with correlated server diagnostics
+ok 10 - GET /me reports database and RLS failures safely with correlated server diagnostics
+  ---
+  duration_ms: 103.0014
+  type: 'test'
+  ...
+# Subtest: content allowlists cannot overwrite ownership, generated totals, or upload location
+ok 11 - content allowlists cannot overwrite ownership, generated totals, or upload location
+  ---
+  duration_ms: 1.1985
+  type: 'test'
+  ...
+# Subtest: uploads check file signatures and refuse SVG and disguised files
+ok 12 - uploads check file signatures and refuse SVG and disguised files
+  ---
+  duration_ms: 0.7398
+  type: 'test'
+  ...
+# Subtest: backend rejects missing and invalid Firebase tokens before database access
+ok 13 - backend rejects missing and invalid Firebase tokens before database access
+  ---
+  duration_ms: 23.7112
+  type: 'test'
+  ...
+# Subtest: admin roles are checked server-side, including uploads and customer details
+ok 14 - admin roles are checked server-side, including uploads and customer details
+  ---
+  duration_ms: 168.3812
+  type: 'test'
+  ...
+# Subtest: PostgreSQL migrations, RLS, state machine, ownership, aggregates and publication
+    # Subtest: constraints reject invalid targets, duplicate identities, favourites and languages
+    ok 1 - constraints reject invalid targets, duplicate identities, favourites and languages
+      ---
+      duration_ms: 33.399
+      type: 'test'
+      ...
+    # Subtest: anonymous and Supabase authenticated users cannot access private records or RPCs
+    ok 2 - anonymous and Supabase authenticated users cannot access private records or RPCs
+      ---
+      duration_ms: 42.0205
+      type: 'test'
+      ...
+    # Subtest: publication requires published parent; missing translations never appear
+    ok 3 - publication requires published parent; missing translations never appear
+      ---
+      duration_ms: 95.0106
+      type: 'test'
+      ...
+    # Subtest: cross-user mutation fails; tap replay fails; undo, pause and resume persist
+    ok 4 - cross-user mutation fails; tap replay fails; undo, pause and resume persist
+      ---
+      duration_ms: 71.8909
+      type: 'test'
+      ...
+    # Subtest: completion is idempotent and daily aggregate matches session exactly
+    ok 5 - completion is idempotent and daily aggregate matches session exactly
+      ---
+      duration_ms: 74.2176
+      type: 'test'
+      ...
+    1..5
+ok 15 - PostgreSQL migrations, RLS, state machine, ownership, aggregates and publication
+  ---
+  duration_ms: 9572.1846
+  type: 'test'
+  ...
+# Subtest: history uses the verified Firebase identity, preserves its shape, and never leaks another owner
+ok 16 - history uses the verified Firebase identity, preserves its shape, and never leaks another owner
+  ---
+  duration_ms: 203.5751
+  type: 'test'
+  ...
+# Subtest: unknown verified Firebase user receives a unique identity and empty history, never another account
+ok 17 - unknown verified Firebase user receives a unique identity and empty history, never another account
+  ---
+  duration_ms: 44.0012
+  type: 'test'
+  ...
+# Chant request failed: {
+#   requestId: 'cd432eed-1770-4d45-bf1e-b413df416953',
+#   method: 'POST',
+#   path: '/sessions',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Choose one of this chant’s configured repetition targets.'
+# }
+# Chant request failed: {
+#   requestId: '057bbc36-f7ae-4e8b-acde-2d1940ff3ff2',
+#   method: 'POST',
+#   path: '/sessions',
+#   status: 404,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'This published chant is unavailable.'
+# }
+# Chant request failed: {
+#   requestId: 'd3fc8f4f-6033-406b-a618-49a65cd50cd0',
+#   method: 'POST',
+#   path: '/sessions',
+#   status: 404,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'This published chant is unavailable.'
+# }
+# Chant request failed: {
+#   requestId: '1b47695f-4f44-4c80-8d60-725a739d7cf1',
+#   method: 'POST',
+#   path: '/sessions',
+#   status: 404,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'This chant category is unavailable.'
+# }
+# Subtest: session creation enforces publication, configured targets, owned UUIDs, and duplicate retry keys
+ok 18 - session creation enforces publication, configured targets, owned UUIDs, and duplicate retry keys
+  ---
+  duration_ms: 177.1962
+  type: 'test'
+  ...
+# Chant request failed: {
+#   requestId: '7aa0004e-27db-4ed9-8c1b-f440a7373aaa',
+#   method: 'POST',
+#   path: '/sessions/3a9fda1f-5113-4b21-94c1-31ebb674620c/action',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Invalid session settings.'
+# }
+# Chant request failed: {
+#   requestId: 'fd2208dc-0c8d-4d96-947a-fa8da65cf17b',
+#   method: 'POST',
+#   path: '/sessions/3a9fda1f-5113-4b21-94c1-31ebb674620c/action',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Invalid session settings.'
+# }
+# Chant request failed: {
+#   requestId: '896c816a-de47-4c6d-9ade-3bdc14c05dd2',
+#   method: 'POST',
+#   path: '/sessions/3a9fda1f-5113-4b21-94c1-31ebb674620c/action',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Invalid session settings.'
+# }
+# Chant request failed: {
+#   requestId: '1a87f3c2-796b-4be4-a7d8-a614749896a1',
+#   method: 'POST',
+#   path: '/sessions/3a9fda1f-5113-4b21-94c1-31ebb674620c/action',
+#   status: 500,
+#   code: '42501',
+#   operation: 'session action',
+#   message: 'permission denied'
+# }
+# Chant request failed: {
+#   requestId: '0d22b20a-80cb-49c4-84a6-ae20dffcf13c',
+#   method: 'POST',
+#   path: '/sessions/3a9fda1f-5113-4b21-94c1-31ebb674620c/action',
+#   status: 503,
+#   code: 'PGRST202',
+#   operation: 'session action',
+#   message: 'RPC missing'
+# }
+# Chant catalogue: {
+#   operation: 'load mantras',
+#   code: '42501',
+#   check: 'Check the configured Supabase project, publication status, published parent category and public RLS policies.'
+# }
+# Subtest: session action passes the server identity and separates stale versions from database failures
+ok 19 - session action passes the server identity and separates stale versions from database failures
+  ---
+  duration_ms: 67.6956
+  type: 'test'
+  ...
+# Subtest: catalogue queries use published Chant definitions and their real child relationships
+ok 20 - catalogue queries use published Chant definitions and their real child relationships
+  ---
+  duration_ms: 6.8092
+  type: 'test'
+  ...
+# Subtest: Japa catalogue fetches only active, unarchived japa and mantra practices from sadhana_practices
+ok 21 - Japa catalogue fetches only active, unarchived japa and mantra practices from sadhana_practices
+  ---
+  duration_ms: 2.9612
+  type: 'test'
+  ...
+# Subtest: public catalogue failures are errors, never fabricated or empty successful results
+ok 22 - public catalogue failures are errors, never fabricated or empty successful results
+  ---
+  duration_ms: 1.4755
+  type: 'test'
+  ...
+# Subtest: search covers original text and transliteration; category/type filters and meaning language remain independent
+ok 23 - search covers original text and transliteration; category/type filters and meaning language remain independent
+  ---
+  duration_ms: 3.9753
+  type: 'test'
+  ...
+# Subtest: transport preserves error classification and request ID without retrying network failures
+ok 24 - transport preserves error classification and request ID without retrying network failures
+  ---
+  duration_ms: 6.8771
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: mounted Chant components handle Strict Mode, account changes, retries and media events
+    # Subtest: Home Japa displays Admin practices, opens detail and counts without using Chant session IDs
+    ok 1 - Home Japa displays Admin practices, opens detail and counts without using Chant session IDs
+      ---
+      duration_ms: 941.0259
+      type: 'test'
+      ...
+    # Subtest: actual catalogue distinguishes empty, failed and private-history failure states
+    ok 2 - actual catalogue distinguishes empty, failed and private-history failure states
+      ---
+      duration_ms: 283.3042
+      type: 'test'
+      ...
+    # Subtest: public catalogue renders without private requests and survives private failure and retry
+    ok 3 - public catalogue renders without private requests and survives private failure and retry
+      ---
+      duration_ms: 640.6713
+      type: 'test'
+      ...
+    # Subtest: catalogue failures expose an error instead of an empty catalogue, retry clears it, unmount ignores responses
+    ok 4 - catalogue failures expose an error instead of an empty catalogue, retry clears it, unmount ignores responses
+      ---
+      duration_ms: 837.7168
+      type: 'test'
+      ...
+    # Subtest: effect replay shares one request and a failed history request exposes an explicit retry
+    ok 5 - effect replay shares one request and a failed history request exposes an explicit retry
+      ---
+      duration_ms: 61.1195
+      type: 'test'
+      ...
+    # Subtest: stale page and signed-out responses cannot replace current history
+    ok 6 - stale page and signed-out responses cannot replace current history
+      ---
+      duration_ms: 20.1193
+      type: 'test'
+      ...
+    # Subtest: audio playback never counts or completes; only an explicit active counter click counts
+    ok 7 - audio playback never counts or completes; only an explicit active counter click counts
+      ---
+      duration_ms: 100.0735
+      type: 'test'
+      ...
+    1..7
+ok 25 - mounted Chant components handle Strict Mode, account changes, retries and media events
+  ---
+  duration_ms: 3230.3108
+  type: 'test'
+  ...
+# Subtest: normalized list mapping selects current-year published occurrences and ignores hidden or inactive festivals
+not ok 26 - normalized list mapping selects current-year published occurrences and ignores hidden or inactive festivals
+  ---
+  duration_ms: 43.7605
+  type: 'test'
+  location: 'C:\\Users\\vishn\\Desktop\\Frelance\\personal\\Sanathana_app\\app\\sanatana\\tests\\festivalData.test.ts:1:3509'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        'one',
+    +   'two'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'one'
+  actual:
+    0: 'one'
+    1: 'two'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:195:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: festival without current-year occurrence remains in list with no date occurrence
+ok 27 - festival without current-year occurrence remains in list with no date occurrence
+  ---
+  duration_ms: 0.6772
+  type: 'test'
+  ...
+# Subtest: empty publication result maps to an empty list and search/type filters are case-insensitive
+ok 28 - empty publication result maps to an empty list and search/type filters are case-insensitive
+  ---
+  duration_ms: 1.5823
+  type: 'test'
+  ...
+# Subtest: detail occurrence prefers current year, then nearest future, then latest past
+ok 29 - detail occurrence prefers current year, then nearest future, then latest past
+  ---
+  duration_ms: 1.5852
+  type: 'test'
+  ...
+# Subtest: festival content prefers selected occurrence content and falls back to festival-level content
+ok 30 - festival content prefers selected occurrence content and falls back to festival-level content
+  ---
+  duration_ms: 0.8957
+  type: 'test'
+  ...
+# Subtest: cover media prefers cover_media_id then is_cover then ordered image media
+not ok 31 - cover media prefers cover_media_id then is_cover then ordered image media
+  ---
+  duration_ms: 1.6071
+  type: 'test'
+  location: 'C:\\Users\\vishn\\Desktop\\Frelance\\personal\\Sanathana_app\\app\\sanatana\\tests\\festivalData.test.ts:1:6255'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - 'fallback'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'fallback'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:260:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: list reads active published data in batched table queries
+not ok 32 - list reads active published data in batched table queries
+  ---
+  duration_ms: 4.5702
+  type: 'test'
+  location: 'C:\\Users\\vishn\\Desktop\\Frelance\\personal\\Sanathana_app\\app\\sanatana\\tests\\festivalData.test.ts:1:6822'
+  failureType: 'testCodeFailure'
+  error: 'query(...).range is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    allRows (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:225:43)
+    fetchFestivalList (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:239:27)
+    TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:274:24)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: festival permission/query errors are surfaced to the caller for retry UI
+not ok 33 - festival permission/query errors are surfaced to the caller for retry UI
+  ---
+  duration_ms: 2.0507
+  type: 'test'
+  location: 'C:\\Users\\vishn\\Desktop\\Frelance\\personal\\Sanathana_app\\app\\sanatana\\tests\\festivalData.test.ts:1:7907'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /permission denied/. Input:
+    
+    'TypeError: query(...).range is not a function'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'query(...).range is not a function'
+  name: 'TypeError'
+  stack: |-
+    allRows (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:225:43)
+    fetchFestivalList (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:239:27)
+    TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:295:24)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:295:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: detail fetch loads normalized related tables and applies occurrence content fallback
+not ok 34 - detail fetch loads normalized related tables and applies occurrence content fallback
+  ---
+  duration_ms: 6.52
+  type: 'test'
+  location: 'C:\\Users\\vishn\\Desktop\\Frelance\\personal\\Sanathana_app\\app\\sanatana\\tests\\festivalData.test.ts:1:8174'
+  failureType: 'testCodeFailure'
+  error: 'query(...).range is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    allRows (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:225:43)
+    fetchFestivalDetail (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\src\lib\festivalData.ts:264:29)
+    async TestContext.<anonymous> (C:\Users\vishn\Desktop\Frelance\personal\Sanathana_app\app\sanatana\tests\festivalData.test.ts:309:18)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: festival cache keys are versioned, year-specific, and type guards reject legacy data
+ok 35 - festival cache keys are versioned, year-specific, and type guards reject legacy data
+  ---
+  duration_ms: 116.0066
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: adapter retains source fields in five stable sections and does not fabricate missing causes
+ok 36 - adapter retains source fields in five stable sections and does not fabricate missing causes
+  ---
+  duration_ms: 21.2948
+  type: 'test'
+  ...
+# Subtest: reader arrows, boundaries, empty states, topic reset, back and five-position navigation work
+ok 37 - reader arrows, boundaries, empty states, topic reset, back and five-position navigation work
+  ---
+  duration_ms: 1217.9201
+  type: 'test'
+  ...
+# Subtest: album retains original grid dimensions, artwork and typography with existing publication query
+ok 38 - album retains original grid dimensions, artwork and typography with existing publication query
+  ---
+  duration_ms: 2.7803
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: waits for all decoded images, shows one frame at a time, and retains frame 0040
+ok 39 - waits for all decoded images, shows one frame at a time, and retains frame 0040
+  ---
+  duration_ms: 613.1739
+  type: 'test'
+  ...
+# Subtest: reduced motion decodes and displays frame 0040 without animating
+ok 40 - reduced motion decodes and displays frame 0040 without animating
+  ---
+  duration_ms: 54.2534
+  type: 'test'
+  ...
+# Subtest: falls back to the existing hero if any frame fails to decode
+ok 41 - falls back to the existing hero if any frame fails to decode
+  ---
+  duration_ms: 61.0994
+  type: 'test'
+  ...
+# Subtest: does not replay the frames when the authenticated session already completed playback
+ok 42 - does not replay the frames when the authenticated session already completed playback
+  ---
+  duration_ms: 61.6882
+  type: 'test'
+  ...
+# Subtest: successful login arms one playback and consumes it before the Home view can remount
+ok 43 - successful login arms one playback and consumes it before the Home view can remount
+  ---
+  duration_ms: 11.3739
+  type: 'test'
+  ...
+# Subtest: verified registration followed by sign-in gets one playback; refresh does not re-arm it
+ok 44 - verified registration followed by sign-in gets one playback; refresh does not re-arm it
+  ---
+  duration_ms: 0.5221
+  type: 'test'
+  ...
+# Subtest: a later successful authentication starts a fresh one-time playback
+ok 45 - a later successful authentication starts a fresh one-time playback
+  ---
+  duration_ms: 0.6443
+  type: 'test'
+  ...
+# Subtest: reduced-motion authentication shows the settled dashboard without replaying reveal motion
+ok 46 - reduced-motion authentication shows the settled dashboard without replaying reveal motion
+  ---
+  duration_ms: 0.3891
+  type: 'test'
+  ...
+# Subtest: the golden mandala circles are removed while the Krishna hero sequence remains
+ok 47 - the golden mandala circles are removed while the Krishna hero sequence remains
+  ---
+  duration_ms: 17.0074
+  type: 'test'
+  ...
+# Subtest: Meditation library loads from the Sadhana catalogue without an API request
+ok 48 - Meditation library loads from the Sadhana catalogue without an API request
+  ---
+  duration_ms: 295.8213
+  type: 'test'
+  ...
+# Subtest: all meditation styles use Sadhana JSON and preserve URLs
+ok 49 - all meditation styles use Sadhana JSON and preserve URLs
+  ---
+  duration_ms: 5.932
+  type: 'test'
+  ...
+# Subtest: legacy guided flag, safe legacy audio and target units remain supported
+ok 50 - legacy guided flag, safe legacy audio and target units remain supported
+  ---
+  duration_ms: 4.8594
+  type: 'test'
+  ...
+# Subtest: reviewed languages switch with English fallback and meditation guidance
+ok 51 - reviewed languages switch with English fallback and meditation guidance
+  ---
+  duration_ms: 1.2991
+  type: 'test'
+  ...
+# Subtest: opening and audio playback alone never satisfy completion rules
+ok 52 - opening and audio playback alone never satisfy completion rules
+  ---
+  duration_ms: 1.2387
+  type: 'test'
+  ...
+# Subtest: Netlify Meditation function preserves secure user-filtered history pagination
+ok 53 - Netlify Meditation function preserves secure user-filtered history pagination
+  ---
+  duration_ms: 44.4001
+  type: 'test'
+  ...
+# Subtest: Netlify Meditation function rejects unauthenticated history without database access
+ok 54 - Netlify Meditation function rejects unauthenticated history without database access
+  ---
+  duration_ms: 8.9106
+  type: 'test'
+  ...
+# Meditation request failed: {
+#   requestId: '31cc8c31-9dbf-48d8-bf52-f69f5267de93',
+#   method: 'POST',
+#   path: '/sessions',
+#   status: 400,
+#   code: 'INVALID_REQUEST',
+#   operation: undefined,
+#   message: 'Choose one of this meditation’s configured durations.'
+# }
+# Subtest: session creation uses Sadhana duration and mode and actions retain the owned versioned RPC
+ok 55 - session creation uses Sadhana duration and mode and actions retain the owned versioned RPC
+  ---
+  duration_ms: 730.161
+  type: 'test'
+  ...
+# Subtest: legacy backend Meditation library route is removed
+ok 56 - legacy backend Meditation library route is removed
+  ---
+  duration_ms: 59.0895
+  type: 'test'
+  ...
+# Subtest: meditation endpoints reject requests without a Firebase bearer token before database access
+ok 57 - meditation endpoints reject requests without a Firebase bearer token before database access
+  ---
+  duration_ms: 42.0779
+  type: 'test'
+  ...
+# ▲ [WARNING] "import.meta" is not available with the "cjs" output format and will be empty [empty-import-meta]
+#     src/lib/supabase.ts:3:20:
+#       3 │ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+#         ╵                     ~~~~~~~~~~~
+#   You need to set the output format to "esm" for "import.meta" to work correctly.
+# ▲ [WARNING] "import.meta" is not available with the "cjs" output format and will be empty [empty-import-meta]
+#     src/lib/supabase.ts:4:24:
+#       4 │ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as s...
+#         ╵                         ~~~~~~~~~~~
+#   You need to set the output format to "esm" for "import.meta" to work correctly.
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: Meditation renders Sadhana content, switches language, and persists explicit session actions
+ok 58 - Meditation renders Sadhana content, switches language, and persists explicit session actions
+  ---
+  duration_ms: 1636.1447
+  type: 'test'
+  ...
+# Sarvam translation audio request failed: Error
+# Subtest: Netlify function returns authenticated translation audio as WAV
+ok 59 - Netlify function returns authenticated translation audio as WAV
+  ---
+  duration_ms: 10.7715
+  type: 'test'
+  ...
+# Subtest: Netlify function rejects missing and invalid Firebase tokens
+ok 60 - Netlify function rejects missing and invalid Firebase tokens
+  ---
+  duration_ms: 2.219
+  type: 'test'
+  ...
+# Subtest: Netlify function rejects malformed and invalid request bodies
+ok 61 - Netlify function rejects malformed and invalid request bodies
+  ---
+  duration_ms: 1.3391
+  type: 'test'
+  ...
+# Subtest: Netlify function rejects unsupported languages
+ok 62 - Netlify function rejects unsupported languages
+  ---
+  duration_ms: 0.8568
+  type: 'test'
+  ...
+# Subtest: Netlify function rejects unknown or unpublished Slokas
+ok 63 - Netlify function rejects unknown or unpublished Slokas
+  ---
+  duration_ms: 1.0336
+  type: 'test'
+  ...
+# Subtest: Netlify function reports missing translations
+ok 64 - Netlify function reports missing translations
+  ---
+  duration_ms: 0.9449
+  type: 'test'
+  ...
+# Subtest: Netlify function reports missing Sarvam API configuration without exposing values
+ok 65 - Netlify function reports missing Sarvam API configuration without exposing values
+  ---
+  duration_ms: 6.6862
+  type: 'test'
+  ...
+# Subtest: Netlify function maps Sarvam provider failures to a safe 502 response
+ok 66 - Netlify function maps Sarvam provider failures to a safe 502 response
+  ---
+  duration_ms: 5.1601
+  type: 'test'
+  ...
+# Subtest: Netlify function handles allowed and rejected CORS preflights
+ok 67 - Netlify function handles allowed and rejected CORS preflights
+  ---
+  duration_ms: 1.7111
+  type: 'test'
+  ...
+# Subtest: frontend uses the clean API route configured for the Netlify function
+ok 68 - frontend uses the clean API route configured for the Netlify function
+  ---
+  duration_ms: 1.2661
+  type: 'test'
+  ...
+# Subtest: Netlify config routes the clean API path to the named function before the SPA fallback
+ok 69 - Netlify config routes the clean API path to the named function before the SPA fallback
+  ---
+  duration_ms: 1.3748
+  type: 'test'
+  ...
+# Subtest: Netlify function coalesces concurrent generation within a warm instance
+ok 70 - Netlify function coalesces concurrent generation within a warm instance
+  ---
+  duration_ms: 102.7831
+  type: 'test'
+  ...
+# Subtest: Netlify function returns JSON instead of exceeding its buffered audio response limit
+ok 71 - Netlify function returns JSON instead of exceeding its buffered audio response limit
+  ---
+  duration_ms: 2.1816
+  type: 'test'
+  ...
+# Subtest: shared and Japa selections contain only confirmed sadhana_practices columns
+ok 72 - shared and Japa selections contain only confirmed sadhana_practices columns
+  ---
+  duration_ms: 4.4485
+  type: 'test'
+  ...
+# Subtest: actual Supabase query retrieves active Japa and Mantra separately and together, excluding inactive/archived/other categories
+ok 73 - actual Supabase query retrieves active Japa and Mantra separately and together, excluding inactive/archived/other categories
+  ---
+  duration_ms: 129.4446
+  type: 'test'
+  ...
+# Subtest: confirmed Hare Krishna record shape retains duration, 108-count preset, six translations and optional media safety
+ok 74 - confirmed Hare Krishna record shape retains duration, 108-count preset, six translations and optional media safety
+  ---
+  duration_ms: 3.0895
+  type: 'test'
+  ...
+# Subtest: Supabase errors include diagnostics and rejected loads can be retried
+ok 75 - Supabase errors include diagnostics and rejected loads can be retried
+  ---
+  duration_ms: 11.775
+  type: 'test'
+  ...
+# Subtest: progress survives store recreation and completed state restores
+ok 76 - progress survives store recreation and completed state restores
+  ---
+  duration_ms: 18.8806
+  type: 'test'
+  ...
+# Subtest: practice IDs do not share counters, reflections, audio or scripture progress
+ok 77 - practice IDs do not share counters, reflections, audio or scripture progress
+  ---
+  duration_ms: 5.5183
+  type: 'test'
+  ...
+# Subtest: history is scoped to the practice and paginated without dropping older sessions
+ok 78 - history is scoped to the practice and paginated without dropping older sessions
+  ---
+  duration_ms: 55.2869
+  type: 'test'
+  ...
+# Subtest: a different signed-in Firebase identity cannot load or update another user session
+ok 79 - a different signed-in Firebase identity cannot load or update another user session
+  ---
+  duration_ms: 4.5651
+  type: 'test'
+  ...
+# Subtest: proposed Sadhana session migration scopes rows to Firebase JWT subject and preserves existing progress
+ok 80 - proposed Sadhana session migration scopes rows to Firebase JWT subject and preserves existing progress
+  ---
+  duration_ms: 8340.9349
+  type: 'test'
+  ...
+# Subtest: registration saves the profile before email delivery
+ok 81 - registration saves the profile before email delivery
+  ---
+  duration_ms: 5.8044
+  type: 'test'
+  ...
+# Subtest: email delivery failure reports account saved instead of failed registration
+ok 82 - email delivery failure reports account saved instead of failed registration
+  ---
+  duration_ms: 0.8727
+  type: 'test'
+  ...
+# Subtest: profile failure is surfaced and a retry recovers the existing Firebase identity
+ok 83 - profile failure is surfaced and a retry recovers the existing Firebase identity
+  ---
+  duration_ms: 3.8938
+  type: 'test'
+  ...
+# Subtest: duplicate email never overwrites an existing profile or skips password verification
+ok 84 - duplicate email never overwrites an existing profile or skips password verification
+  ---
+  duration_ms: 1.4133
+  type: 'test'
+  ...
+# Subtest: Firebase configuration/network failures do not fall through to profile creation
+ok 85 - Firebase configuration/network failures do not fall through to profile creation
+  ---
+  duration_ms: 0.9241
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: manuscript switches content safely without controlling audio during visual changes
+ok 86 - manuscript switches content safely without controlling audio during visual changes
+  ---
+  duration_ms: 2039.3243
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: Sadhana category navigation opens the selected Admin Meditation practice
+ok 87 - Sadhana category navigation opens the selected Admin Meditation practice
+  ---
+  duration_ms: 730.6345
+  type: 'test'
+  ...
+# Subtest: configured scripture reading resolves only published catalogue references and exact ranges
+ok 88 - configured scripture reading resolves only published catalogue references and exact ranges
+  ---
+  duration_ms: 8.7948
+  type: 'test'
+  ...
+# Subtest: invalid targets cannot complete a newly opened practice
+ok 89 - invalid targets cannot complete a newly opened practice
+  ---
+  duration_ms: 1.1761
+  type: 'test'
+  ...
+# Subtest: fetches and filters admin definitions using the active catalogue contract
+ok 90 - fetches and filters admin definitions using the active catalogue contract
+  ---
+  duration_ms: 2.5114
+  type: 'test'
+  ...
+# Subtest: meditation catalogue reads only active, non-archived Admin meditation practices
+ok 91 - meditation catalogue reads only active, non-archived Admin meditation practices
+  ---
+  duration_ms: 2.3154
+  type: 'test'
+  ...
+# Subtest: empty Admin meditation category is a successful empty catalogue
+ok 92 - empty Admin meditation category is a successful empty catalogue
+  ---
+  duration_ms: 1.0031
+  type: 'test'
+  ...
+# Subtest: coalesces overlapping catalogue loads caused by effect replay
+ok 93 - coalesces overlapping catalogue loads caused by effect replay
+  ---
+  duration_ms: 25.6595
+  type: 'test'
+  ...
+# Subtest: normalizes older definitions with missing optional columns
+ok 94 - normalizes older definitions with missing optional columns
+  ---
+  duration_ms: 2.0947
+  type: 'test'
+  ...
+# Subtest: sorts visible definitions by display_order and then name
+ok 95 - sorts visible definitions by display_order and then name
+  ---
+  duration_ms: 38.7887
+  type: 'test'
+  ...
+# Subtest: groups each Admin category independently and removes duplicate practice IDs
+ok 96 - groups each Admin category independently and removes duplicate practice IDs
+  ---
+  duration_ms: 1.631
+  type: 'test'
+  ...
+# Subtest: maps category fields and uses reviewed localized content without replacing the original mantra
+ok 97 - maps category fields and uses reviewed localized content without replacing the original mantra
+  ---
+  duration_ms: 1.8553
+  type: 'test'
+  ...
+# Subtest: maps the Admin category configuration shapes without exposing malformed JSON
+ok 98 - maps the Admin category configuration shapes without exposing malformed JSON
+  ---
+  duration_ms: 2.311
+  type: 'test'
+  ...
+# Subtest: uses all six Admin translation languages and safe base-content fallbacks
+ok 99 - uses all six Admin translation languages and safe base-content fallbacks
+  ---
+  duration_ms: 2.4615
+  type: 'test'
+  ...
+# Subtest: does not invent repetition targets and honors configured Japa presets only
+ok 100 - does not invent repetition targets and honors configured Japa presets only
+  ---
+  duration_ms: 0.739
+  type: 'test'
+  ...
+# Subtest: duration targets are never interpreted as repetition targets
+ok 101 - duration targets are never interpreted as repetition targets
+  ---
+  duration_ms: 0.788
+  type: 'test'
+  ...
+# Subtest: respects manual, repetition, entry, timer and audio completion rules
+ok 102 - respects manual, repetition, entry, timer and audio completion rules
+  ---
+  duration_ms: 0.8286
+  type: 'test'
+  ...
+# Subtest: live admin timer configuration retains its independent Japa counter
+ok 103 - live admin timer configuration retains its independent Japa counter
+  ---
+  duration_ms: 0.803
+  type: 'test'
+  ...
+# Subtest: audio playback does not increment repetition state and invalid media URLs are excluded
+ok 104 - audio playback does not increment repetition state and invalid media URLs are excluded
+  ---
+  duration_ms: 0.6186
+  type: 'test'
+  ...
+# Subtest: resolves Admin cover image and image media with a safe fallback
+ok 105 - resolves Admin cover image and image media with a safe fallback
+  ---
+  duration_ms: 0.6299
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: stale daily flags never carry over and missing progress remains unknown
+ok 106 - stale daily flags never carry over and missing progress remains unknown
+  ---
+  duration_ms: 4.53
+  type: 'test'
+  ...
+# Subtest: practice streak handles duplicate sessions, yesterday grace and gaps
+ok 107 - practice streak handles duplicate sessions, yesterday grace and gaps
+  ---
+  duration_ms: 0.7866
+  type: 'test'
+  ...
+# Subtest: mala is decorative and bounds illumination without modifying counts
+ok 108 - mala is decorative and bounds illumination without modifying counts
+  ---
+  duration_ms: 29.2133
+  type: 'test'
+  ...
+# Subtest: journal rejects blank input, preserves failed writes, and shows existing history
+ok 109 - journal rejects blank input, preserves failed writes, and shows existing history
+  ---
+  duration_ms: 578.6697
+  type: 'test'
+  ...
+# Subtest: resolves separately hosted API paths when configured
+ok 110 - resolves separately hosted API paths when configured
+  ---
+  duration_ms: 9.6546
+  type: 'test'
+  ...
+# Subtest: keeps the same-origin API URL for local development without configuration
+ok 111 - keeps the same-origin API URL for local development without configuration
+  ---
+  duration_ms: 1.2594
+  type: 'test'
+  ...
+# Subtest: fails safely when production API configuration is missing or invalid
+ok 112 - fails safely when production API configuration is missing or invalid
+  ---
+  duration_ms: 2.4144
+  type: 'test'
+  ...
+# Subtest: CORS permits only configured Netlify origin and required API headers
+ok 113 - CORS permits only configured Netlify origin and required API headers
+  ---
+  duration_ms: 273.7361
+  type: 'test'
+  ...
+# Subtest: maps all requested reading languages to Sarvam BCP-47 codes
+ok 114 - maps all requested reading languages to Sarvam BCP-47 codes
+  ---
+  duration_ms: 7.3041
+  type: 'test'
+  ...
+# Subtest: selects only the exact language translation field
+ok 115 - selects only the exact language translation field
+  ---
+  duration_ms: 1.7162
+  type: 'test'
+  ...
+# Subtest: generates version-aware cache keys from sloka, language and translation content
+ok 116 - generates version-aware cache keys from sloka, language and translation content
+  ---
+  duration_ms: 2.2755
+  type: 'test'
+  ...
+# Subtest: rejects unauthenticated requests and does not generate audio
+ok 117 - rejects unauthenticated requests and does not generate audio
+  ---
+  duration_ms: 299.3648
+  type: 'test'
+  ...
+# Subtest: rejects invalid languages and unpublished sloka IDs
+ok 118 - rejects invalid languages and unpublished sloka IDs
+  ---
+  duration_ms: 47.7753
+  type: 'test'
+  ...
+# Subtest: rejects missing translations without synthesizing or speaking non-translation fields
+ok 119 - rejects missing translations without synthesizing or speaking non-translation fields
+  ---
+  duration_ms: 32.9285
+  type: 'test'
+  ...
+# Subtest: authenticated request sends only the selected translation and serves cached audio
+ok 120 - authenticated request sends only the selected translation and serves cached audio
+  ---
+  duration_ms: 51.4405
+  type: 'test'
+  ...
+# Subtest: concurrent requests share one upstream generation
+ok 121 - concurrent requests share one upstream generation
+  ---
+  duration_ms: 82.1461
+  type: 'test'
+  ...
+# Sarvam translation audio request failed: Error
+# Subtest: returns a safe client error when Sarvam fails
+ok 122 - returns a safe client error when Sarvam fails
+  ---
+  duration_ms: 39.4804
+  type: 'test'
+  ...
+# Subtest: reports Sarvam failures without exposing response details or credentials
+ok 123 - reports Sarvam failures without exposing response details or credentials
+  ---
+  duration_ms: 8.2477
+  type: 'test'
+  ...
+# `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+# Subtest: maps canonical Sloka audio fields without dropping the existing record data
+ok 124 - maps canonical Sloka audio fields without dropping the existing record data
+  ---
+  duration_ms: 2.3128
+  type: 'test'
+  ...
+# Subtest: shows audio for ready records and hides records without a source or successful status
+ok 125 - shows audio for ready records and hides records without a source or successful status
+  ---
+  duration_ms: 0.3993
+  type: 'test'
+  ...
+# Subtest: uses a public HTTPS audio_url first and falls back to the R2 path or key
+ok 126 - uses a public HTTPS audio_url first and falls back to the R2 path or key
+  ---
+  duration_ms: 0.2809
+  type: 'test'
+  ...
+# Subtest: resolves object keys against an R2 base with normalized slashes
+ok 127 - resolves object keys against an R2 base with normalized slashes
+  ---
+  duration_ms: 0.7286
+  type: 'test'
+  ...
+# Subtest: resolves the admin-configured Bhagavad Gita audio key against the shared R2 host
+ok 128 - resolves the admin-configured Bhagavad Gita audio key against the shared R2 host
+  ---
+  duration_ms: 0.2488
+  type: 'test'
+  ...
+# Subtest: accepts a public HTTPS audio URL directly without requiring an R2 base
+ok 129 - accepts a public HTTPS audio URL directly without requiring an R2 base
+  ---
+  duration_ms: 0.7453
+  type: 'test'
+  ...
+# Subtest: one player pauses, resumes, completes and replays the selected Sloka
+ok 130 - one player pauses, resumes, completes and replays the selected Sloka
+  ---
+  duration_ms: 2.301
+  type: 'test'
+  ...
+# Subtest: plays an explicit public audio URL without fetching API configuration
+ok 131 - plays an explicit public audio URL without fetching API configuration
+  ---
+  duration_ms: 0.9043
+  type: 'test'
+  ...
+# Subtest: starting another Sloka releases the previous audio and keeps only one active
+ok 132 - starting another Sloka releases the previous audio and keeps only one active
+  ---
+  duration_ms: 0.8921
+  type: 'test'
+  ...
+# Subtest: late play resolution for a previous Sloka cannot start stale playback
+ok 133 - late play resolution for a previous Sloka cannot start stale playback
+  ---
+  duration_ms: 0.9925
+  type: 'test'
+  ...
+# Subtest: playback errors become a friendly state and stop releases audio
+ok 134 - playback errors become a friendly state and stop releases audio
+  ---
+  duration_ms: 0.7272
+  type: 'test'
+  ...
+# Subtest: listing control keeps card navigation separate and stops shared audio on unmount
+ok 135 - listing control keeps card navigation separate and stops shared audio on unmount
+  ---
+  duration_ms: 308.0441
+  type: 'test'
+  ...
+1..135
+# tests 147
+# suites 0
+# pass 142
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35256.6747

@@ -14,7 +14,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  title = 'SANATANA',
+  title = 'Harived',
   subtitle,
   showBack = false,
   onBack,
@@ -24,7 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   transparent = false,
 }) => {
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 h-16 px-5 flex justify-between items-center backdrop-blur-xl border-b ${
+    <header className={`fixed top-0 left-0 right-0 z-50 app-header px-5 flex justify-between items-center backdrop-blur-xl border-b ${
       transparent
         ? 'bg-transparent border-transparent'
         : 'bg-[#0A0A0A]/85 bg-gradient-to-b from-[#0e0e0e] to-transparent border-[#4e4539]/20'

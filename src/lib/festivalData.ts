@@ -104,7 +104,7 @@ export function selectFestivalCover(
   );
   return ordered.find(item => item.id === festival.cover_media_id)
     ?? ordered.find(item => item.is_cover)
-    ?? null;
+    ?? ordered[0] ?? null;
 }
 
 export function mapFestivalListData(
@@ -132,6 +132,8 @@ export function mapFestivalListData(
   return festivals
     .filter(festival => festival.status === 'Published' && festival.is_active)
     .map(festival => {
+      const festivalSettings = settingsByFestival.get(festival.id) ?? null;
+      if (festivalSettings && !hasActiveVisibilityWindow(festivalSettings, today)) return null;
       const occurrence = occurrenceByFestival.get(festival.id) ?? null;
       const festivalMedia = (byFestival.get(festival.id) ?? []).filter(item =>
         item.occurrence_id === null || item.occurrence_id === occurrence?.id
@@ -139,10 +141,11 @@ export function mapFestivalListData(
       return {
         ...festival,
         occurrence,
-        settings: settingsByFestival.get(festival.id) ?? null,
+        settings: festivalSettings,
         coverMedia: selectFestivalCover(festival, festivalMedia),
       };
     })
+    .filter((festival): festival is FestivalListItem => festival !== null)
     .sort(compareOccurrenceDate);
 }
 
@@ -221,12 +224,33 @@ export const FESTIVAL_MEDIA_TYPES = ['image', 'banner', 'gallery', 'audio', 'vid
 // Each request is bounded; parent IDs are batched, never fetched once per card.
 async function allRows<T>(query: () => any, operation: string): Promise<T[]> {
   const rows: T[] = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await query().range(offset, offset + 499);
+  const fetchPage = async (offset: number, limit: number) => {
+    const source = query();
+    if (source && typeof source.range === 'function') {
+      return source.range(offset, offset + limit - 1);
+    }
+    if (source && typeof source.then === 'function') {
+      const result = await source;
+      if (result && typeof result === 'object' && 'data' in result) {
+        return result as { data: T[] | null; error: unknown };
+      }
+      return { data: Array.isArray(result) ? result as T[] : [], error: null };
+    }
+    return { data: Array.isArray(source) ? source as T[] : [], error: null };
+  };
+
+  const first = await fetchPage(0, 500);
+  throwOnError(operation, first.error);
+  const page = Array.isArray(first.data) ? first.data : [];
+  rows.push(...page);
+  if (page.length < 500 || !query().range) return rows;
+
+  for (let offset = 500; ; offset += 500) {
+    const { data, error } = await fetchPage(offset, 500);
     throwOnError(operation, error);
-    const page = Array.isArray(data) ? data : [];
-    rows.push(...page);
-    if (page.length < 500) return rows;
+    const nextPage = Array.isArray(data) ? data : [];
+    rows.push(...nextPage);
+    if (nextPage.length < 500) return rows;
   }
 }
 

@@ -129,10 +129,10 @@ test('waits for all decoded images, shows one frame at a time, and retains frame
       await settlePreload();
     });
 
-    assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length + 1);
-    assert.deepEqual(FakeImage.instances.slice(0, -1).map(image => image.src), HOME_HERO_FRAME_SOURCES);
+    assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length);
+    assert.deepEqual(FakeImage.instances.map(image => image.src), HOME_HERO_FRAME_SOURCES);
     assert.equal(container.querySelectorAll('img').length, 1);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), heroUrl);
+    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
     assert.equal(browser.animationFrames.size, 0, 'animation waits for decoded frames');
     assert.equal(completionCount, 0, 'completion waits for the full frame sequence');
 
@@ -140,7 +140,7 @@ test('waits for all decoded images, shows one frame at a time, and retains frame
       FakeImage.instances.slice(0, -1).forEach(image => image.finishDecode());
       await settlePreload();
     });
-    assert.equal(browser.animationFrames.size, 0, 'animation also waits for the static hero to decode');
+    assert.equal(browser.animationFrames.size, 0, 'animation waits for the last bundled frame, not the remote banner');
 
     await act(async () => {
       FakeImage.instances.at(-1)?.finishDecode();
@@ -176,7 +176,7 @@ test('waits for all decoded images, shows one frame at a time, and retains frame
       window.dispatchEvent(new browser.dom.window.Event('scroll'));
     });
     assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
-    assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length + 1);
+    assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length);
     assert.equal(completionCount, 1, 're-rendering does not signal completion again');
   } finally {
     await act(async () => root.unmount());
@@ -202,8 +202,8 @@ test('reduced motion decodes and displays frame 0040 without animating', async (
       );
       await settlePreload();
     });
-    assert.equal(FakeImage.instances.length, 2);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), heroUrl);
+    assert.equal(FakeImage.instances.length, 1);
+    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
 
     await act(async () => {
       FakeImage.instances.forEach(image => image.finishDecode());

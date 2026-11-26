@@ -1,3 +1,4 @@
+@import "./components/bottom-nav.css";
 @import "tailwindcss";
 
 @layer base {
@@ -607,3 +608,47 @@ nav[data-home-reveal="settled"] {
     animation: none !important;
   }
 }
+
+/* Capacitor SystemBars supplies the custom inset on Android; env handles web/iOS. */
+:root { --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); }
+.app-header { padding-top: calc(var(--app-safe-top) + 8px); height: calc(72px + var(--app-safe-top)); }
+.home-header-inset { padding-top: calc(28px + var(--app-safe-top)); }
+.app-header-page { padding-top: calc(88px + var(--app-safe-top)); }
+.app-header-profile { padding-top: calc(104px + var(--app-safe-top)); }
+
+/* Content-local loading; no full-screen overlays or artificial minimum duration. */
+.content-skeleton { display: grid; gap: 16px; padding: 16px 0; }
+.skeleton-row { display: flex; align-items: center; gap: 14px; min-height: 72px; }
+.skeleton-art { width: 64px; height: 64px; flex: none; border-radius: 12px; }
+.skeleton-lines { flex: 1; display: grid; gap: 9px; }
+.skeleton-lines > div { height: 12px; border-radius: 5px; }
+.skeleton-lines > div:nth-child(2) { width: 80%; }
+.skeleton-lines > div:nth-child(3) { width: 55%; }
+.skeleton-avatar { width: 96px; height: 96px; border-radius: 50%; margin: auto; }
+.skeleton-art, .skeleton-avatar, .skeleton-lines > div {
+  background: linear-gradient(100deg, #b6975a0d 20%, #b6975a20 45%, #b6975a0d 70%);
+  background-size: 250% 100%; animation: content-shimmer 1.8s ease-in-out infinite;
+}
+.content-skeleton-quote .skeleton-row { min-height: 24px; }
+.content-skeleton-quote .skeleton-lines > div:not(:first-child) { display: none; }
+@keyframes content-shimmer { to { background-position: -160% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-art, .skeleton-avatar, .skeleton-lines > div { animation: none; }
+}
+/* Keep the Krishna sequence free of headings and controls until its reveal. */
+.home-view[data-home-reveal="pending"] .home-reveal-header,
+.home-view[data-home-reveal="pending"] .home-reveal-logo,
+.home-view[data-home-reveal="pending"] .home-reveal-title,
+.home-view[data-home-reveal="pending"] .home-reveal-subtitle,
+.home-view[data-home-reveal="pending"] .home-reveal-bell { visibility: hidden; }
+
+.content-skeleton-albums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.content-skeleton-albums .skeleton-row { display: grid; }
+.content-skeleton-albums .skeleton-art { width: 100%; height: auto; aspect-ratio: 1; }
+
+/* The completed cinematic must not leave visible controls non-interactive. */
+.home-view[data-home-reveal="revealing"] .home-reveal-hidden { pointer-events: auto; animation-delay: 0s; }
+.home-view[data-home-reveal="revealing"] .home-verse-content { animation-delay: .15s; }
+.home-view[data-home-reveal="revealing"] .home-verse-label,
+.home-view[data-home-reveal="revealing"] .home-verse-bookmark { animation-delay: .1s; }
+nav[data-home-reveal="revealing"] { animation-delay: 0s; }

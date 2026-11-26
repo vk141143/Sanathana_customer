@@ -1,0 +1,42 @@
+.auth-journey{position:fixed;inset:0;z-index:200;background:#080706;color:#f2c377;height:min(100dvh,var(--journey-height,100dvh));overflow:hidden;font-family:inherit}
+.journey-frames{position:absolute;inset:0;background:#080706;overflow:hidden}
+.journey-top{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) 14px max(20px,env(safe-area-inset-left,0px));display:flex;align-items:center;justify-content:flex-start;background:linear-gradient(#080706a0,transparent)}
+.journey-brand{font-family:var(--font-cinzel,serif);letter-spacing:.22em;font-size:12px;text-shadow:0 1px 6px #000}
+.journey-restart{display:none}.journey-speaker{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;background:#17100b80;border:1px solid #f2c37750;border-radius:30px;color:#f2c377;font-size:12px;cursor:pointer}
+.journey-question{position:absolute;top:42%;left:max(6%,env(safe-area-inset-left,0px));width:min(86%,390px);max-height:calc(var(--journey-height,100dvh) - 150px);overflow-y:auto;padding:20px 18px 22px;border-radius:20px;background:linear-gradient(110deg,#100b07c9,#100b0766);backdrop-filter:blur(5px);text-shadow:0 2px 10px #000;transform:translateY(-20%)}
+.journey-question-name,.journey-question-password,.journey-question-final{left:50%;transform:translate(-50%,-20%)}
+.journey-question-mobile{left:12%}
+.journey-question-final{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);text-align:center;transform:translateX(-50%)}
+.journey-prompt-row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.journey-prompt-row h1{font-family:var(--font-garamond,Georgia,serif);font-size:clamp(24px,5vw,32px);line-height:1.25;min-height:2.5em;margin:0;flex:1}
+.journey-speaker{flex:none;padding:10px;width:44px}
+.journey-controls{opacity:0;transform:translateY(8px);visibility:hidden;transition:opacity .45s ease,transform .45s ease;}
+.journey-controls.is-revealed{opacity:1;transform:translateY(0);visibility:visible}
+.journey-controls fieldset{border:0;padding:0;margin:0;min-width:0}
+.journey-field{display:flex;align-items:center;border-bottom:1px solid #f2c37799;background:#08070666;margin:16px 0 8px;border-radius:8px 8px 0 0}
+.journey-field input{width:100%;min-width:0;padding:14px 12px;background:transparent;color:#fff4dd;border:0;outline:none;font-size:16px;min-height:48px}
+.journey-field:focus-within{box-shadow:0 2px #f2c377}
+.journey-field input::placeholder{color:#eee0c699}
+.journey-field button{padding:12px;color:#f2c377}
+.journey-continue{display:block;margin:22px auto 0;border:1px solid #f2c37799;border-radius:28px;padding:11px 28px;min-height:44px;background:linear-gradient(120deg,#b98d2833,#f2c37722);color:#ffe4b5;letter-spacing:.09em;font-size:13px;cursor:pointer;transition:background .2s}
+.journey-continue:hover{background:#f2c37733}
+.auth-journey button:focus-visible{outline:2px solid #f2c377;outline-offset:4px}
+.auth-journey button:disabled{opacity:.5;cursor:default}
+.journey-hint{font-size:12px;color:#e8dbc1b3;overflow-wrap:anywhere}
+.journey-resend{display:block;margin:14px auto 0;font-size:12px;color:#f2c377;min-height:44px}
+.journey-switch-login{display:block;margin:8px auto 0;font-size:12px;color:#f2c377cc;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.journey-back{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;font-size:11px;color:#f2c37799;min-height:36px;padding:4px 0;letter-spacing:.06em;background:none;border:none;cursor:pointer;transition:color .2s}
+.journey-back:hover{color:#f2c377}
+.journey-back:disabled{opacity:.4;cursor:default}
+.journey-escape{display:block;margin:12px auto 0;font-size:11px;color:#f2c37766;min-height:36px;padding:4px 8px;border:1px solid #f2c37733;border-radius:16px;cursor:pointer;transition:color .2s,border-color .2s}
+.journey-escape:hover{color:#f2c377;border-color:#f2c37799}
+.journey-error{margin-top:16px;color:#ffd0bb;font-size:14px;min-height:2em;line-height:1.5}
+.journey-storage{position:absolute;bottom:8px;padding:8px 20px;font-size:12px;background:#100b07db;z-index:3}
+.journey-confirm-backdrop{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#000a;padding:24px}
+.journey-confirm{max-width:380px;background:#1f1713;border:1px solid #f2c37766;border-radius:20px;padding:24px;color:#f2dfbd}
+.journey-confirm h2{font-size:22px;margin-bottom:12px}
+.journey-confirm p{font-size:14px;line-height:1.6}
+.journey-confirm button{margin-top:20px;margin-right:16px;min-height:44px;padding:8px 12px;border:1px solid #f2c37766;border-radius:20px}
+@media(min-width:800px){.journey-question:not(.journey-question-final){left:calc(50% - 190px);transform:translateY(-20%)}}
+@media(max-height:600px){.journey-question:not(.journey-question-final){top:90px;transform:none;max-height:calc(var(--journey-height,100dvh) - 110px)}.journey-question-name,.journey-question-password{left:7%}.journey-prompt-row h1{font-size:23px;min-height:1.3em}.journey-continue{margin-top:12px}.journey-field{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.journey-controls{transition:none}}

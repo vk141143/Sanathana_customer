@@ -11,7 +11,7 @@ export const practiceImages: Record<PracticeCategory, string> = {
   scripture_reading: '/assets/inner-flame/scripture.png',
 };
 export function SadhanaHeading({ title, subtitle, onBack }: { title: string; subtitle: string; onBack: () => void }) {
-  return <header className="sadhana-heading"><button className="sadhana-icon-button" onClick={onBack} aria-label="Back"><ArrowLeft size={20}/></button><div><span className="sadhana-eyebrow">SANATANA</span><h1>{title}</h1><p>{subtitle}</p></div></header>;
+  return <header className="sadhana-heading"><button className="sadhana-icon-button" onClick={onBack} aria-label="Back"><ArrowLeft size={20}/></button><div><span className="sadhana-eyebrow">Harived</span><h1>{title}</h1><p>{subtitle}</p></div></header>;
 }
 export function AnimatedNumber({ value }: { value: number }) {
   const reduced = useReducedMotion();
@@ -41,7 +41,7 @@ export function SadhanaLevelCard({ xp, onClick }: { xp: number | null; onClick?:
   return onClick ? <button className="sadhana-panel sadhana-level" onClick={onClick}>{content}</button> : <section className="sadhana-panel sadhana-level">{content}</section>;
 }
 export function SadhanaStreaks({ values }: { values: Array<number | null> }) {
-  const names = ['Sadhana', 'Japa', 'Meditation', 'Reading', 'Gratitude'];
-  const icons = [Flame, Sparkles, Flower2, BookOpen, Heart];
+  const names = ['Sadhana', 'Meditation', 'Japa', 'Mantra', 'Gratitude', 'Scripture'];
+  const icons = [Flame, Flower2, Sparkles, Flame, Heart, BookOpen];
   return <section className="sadhana-streak-section"><div className="sadhana-section-title"><h2>Keep the sacred flame</h2><span>DAY STREAKS</span></div><div className="sadhana-streaks">{names.map((name, index) => { const Icon = icons[index]; return <div key={name}><span className="sadhana-streak-icon"><Icon size={19} aria-hidden="true"/></span><strong>{values[index] ?? '—'}</strong><span>{name}</span></div>; })}</div><p className="sadhana-footnote">A dash means this practice has no available streak record.</p></section>;
 }

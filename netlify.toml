@@ -10,6 +10,12 @@
   NODE_VERSION = "22"
 
 [[redirects]]
+  from = "/api/sadhana-xp/*"
+  to = "/.netlify/functions/sadhana-xp/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/tts/translation-audio"
   to = "/.netlify/functions/translation-audio"
   status = 200

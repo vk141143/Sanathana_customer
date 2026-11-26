@@ -17,8 +17,11 @@ import { TranslationAudioControl } from './TranslationAudioControl';
 import { SlokaAudioControl } from './SlokaAudioControl';
 import { hasSlokaAudio, slokaAudioPlayer } from '../lib/slokaAudio';
 import type { PracticeReading } from '../services/sadhana/practiceReading';
+import type { ReadingUnit } from '../services/sadhana/integration/contracts';
 
 interface ScriptureReaderProps {
+  onUnitComplete?: (unit: ReadingUnit) => void;
+  completedUnits?: ReadingUnit[];
   initialSelection?: PracticeReading;
   bookmarks: string[];
   onToggleBookmark: (verseId: string) => void;
@@ -118,6 +121,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   onPreferredLanguageChange,
   onReadingProgressChange,
   initialSelection,
+  onUnitComplete,
+  completedUnits = [],
 }) => {
   const [screen, setScreen] = useState<Screen>(initialSelection ? 'reader' : 'scriptures');
 
@@ -303,7 +308,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     const sloka = slokas[selectedSlokaIdx];
     if (!sloka || !verseJson) return;
     const langData = verseJson.languages?.[selectedLanguage] ?? {};
-    const text = `${selectedScripture?.name} — ${sloka.verse_id}\n\n${verseJson.sanskrit?.devanagari ?? ''}\n\n"${langData.translation ?? ''}"\n— SANATANA App`;
+    const text = `${selectedScripture?.name} — ${sloka.verse_id}\n\n${verseJson.sanskrit?.devanagari ?? ''}\n\n"${langData.translation ?? ''}"\n— Harived App`;
     navigator.clipboard?.writeText(text);
     setShareNotice('Verse copied!');
     setTimeout(() => setShareNotice(null), 2500);
@@ -735,6 +740,11 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
         {/* Verse content */}
         {!loadingVerse && !errorVerse && verseJson && (
           <>
+            {onUnitComplete && currentSloka && selectedChapter && <section className="sadhana-panel" aria-label="Reading completion">
+              <button className="sadhana-primary" disabled={completedUnits.some(unit => unit.kind === 'verse' && unit.verseId === currentSloka.id && unit.chapterId === selectedChapter.id)} onClick={() => onUnitComplete({ kind: 'verse', chapterId: selectedChapter.id, verseId: currentSloka.id })}>Mark this verse read</button>
+              {selectedChapter.sloka_count === slokas.length && slokas.length > 0 && <button className="sadhana-secondary" disabled={completedUnits.some(unit => unit.kind === 'chapter' && unit.chapterId === selectedChapter.id)} onClick={() => onUnitComplete({ kind: 'chapter', chapterId: selectedChapter.id })}>Mark this chapter read</button>}
+              <p className="sadhana-footnote">Reading choices are kept for this session. Complete the practice to request confirmation. XP is shown only after confirmation.</p>
+            </section>}
             <SacredScroll
               key={currentSloka?.id}
               verseLabel={currentSloka?.verse_id || `Verse ${currentSloka?.verse_number}`}

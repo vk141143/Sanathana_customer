@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'library' | 'explore' | 'sadhana' | 'profile' | 'meditation' | 'achievements' | 'auth' | 'notifications' | 'festivals';
+export type NavTab = 'home' | 'music' | 'library' | 'pravachanalu' | 'explore' | 'sadhana' | 'profile' | 'meditation' | 'achievements' | 'auth' | 'notifications' | 'festivals';
 
 export interface Verse {
   id: string;
@@ -85,6 +85,7 @@ export interface ReadingProgress {
 }
 
 export interface UserProfile {
+  id?: string;
   name: string;
   title: string;
   avatar: string;

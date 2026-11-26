@@ -6,8 +6,9 @@ export type PracticeType = 'meditation' | 'japa' | 'mantra' | 'gratitude';
 
 // ── What gets stored in Supabase ─────────────────────────────
 export interface SadhanaProgress {
-  id:       string;
-  user_id:  string;
+  id:           string;
+  user_id:      string;  // UUID FK to auth.users — resolved by DB, never set from client
+  firebase_uid: string;  // Firebase UID — used for all client-side queries and upserts
 
   // ── XP & Level ───────────────────────────────────────────
   current_xp:   number;

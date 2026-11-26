@@ -115,7 +115,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
         overflow-x-hidden
         bg-[#080806]
         pb-36
-        pt-20
+        app-header-page
         text-[#EAD9BC]
       "
     >

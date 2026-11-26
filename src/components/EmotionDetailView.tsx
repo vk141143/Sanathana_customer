@@ -37,7 +37,7 @@ export const EmotionDetailView: React.FC<Props> = ({ emotion, onBack }) => {
   const [shareNotice, setShareNotice] = useState<string | null>(null);
 
   const handleShare = () => {
-    const text = `${emotion.name} - ${emotion.tagline}\n\n${emotion.gita_sanskrit}\n${emotion.gita_reference}\n\n"${emotion.gita_translation}"\n- SANATANA App`;
+    const text = `${emotion.name} - ${emotion.tagline}\n\n${emotion.gita_sanskrit}\n${emotion.gita_reference}\n\n"${emotion.gita_translation}"\n- Harived App`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setShareNotice('Copied to clipboard!');

@@ -21,11 +21,11 @@ const servers: Array<ReturnType<express.Express['listen']>> = [];
 test('resolves separately hosted API paths when configured', () => {
   assert.equal(
     resolveApiUrl(
-      '/api/chant/me',
+      '/api/example',
       'https://tts-api.example.com/',
       true,
     ),
-    'https://tts-api.example.com/api/chant/me',
+    'https://tts-api.example.com/api/example',
   );
 });
 

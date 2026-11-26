@@ -1,41 +1,59 @@
+import { GlobalAudioPlayer } from './components/audio/GlobalAudioPlayer';
 import { festivalLocation, festivalDetailHash } from './lib/festivalNavigation';
-import { useState, useEffect, useCallback, useReducer } from 'react';
-import { signOut } from 'firebase/auth';
-import { auth } from './lib/firebase';
-import { chantApi, type ChantMe } from './lib/chant';
+import { useState, useEffect, useCallback, useReducer, lazy, Suspense } from 'react';
+import { logout, getSessionUser } from './lib/auth';
 import { NavTab, UserProfile, SadhanaTask } from './types';
 import { TEMPLES_DATA, SPIRITUAL_EVENTS, EMOTION_HEALING_CATEGORIES } from './data/temples';
 import { DEFAULT_SADHANA_TASKS } from './data/sadhana';
 
 import { SplashModal } from './components/SplashModal';
-import { TempleJourney } from './components/TempleJourney';
+import { AuthenticationJourney } from './components/journey/AuthenticationJourney';
+import { clearJourney, readJourney } from './lib/authJourneyState';
+import type { JourneyMode } from './lib/introSequence';
 import { BottomNav } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
+import { ContentSkeleton } from './components/ContentSkeleton';
+import { PageContentBoundary } from './components/PageContentBoundary';
 import { prefersReducedMotion } from './components/HomeHeroSequence';
 import { homeHeroSessionReducer, INITIAL_HOME_HERO_SESSION } from './lib/homeHeroSession';
-import { ScriptureReader } from './components/ScriptureReader';
-import { SadhanaTracker } from './components/SadhanaTracker';
-import { MeditationView } from './components/MeditationView';
-import { ExploreView } from './components/ExploreView';
-import { TempleMapView } from './components/TempleMapView';
-import { ProfileView } from './components/ProfileView';
-import { AchievementsView } from './components/AchievementsView';
+const ScriptureReader = lazy(() => import('./components/ScriptureReader').then(m => ({ default: m.ScriptureReader })));
+const SadhanaTracker = lazy(() => import('./components/SadhanaTracker').then(m => ({ default: m.SadhanaTracker })));
+const DevotionalAudioView = lazy(() => import('./components/audio/DevotionalAudioView').then(m => ({ default: m.DevotionalAudioView })));
+const PravachanaluView = lazy(() => import('./components/PravachanaluView').then(m => ({ default: m.PravachanaluView })));
+const MeditationView = lazy(() => import('./components/MeditationView').then(m => ({ default: m.MeditationView })));
+const ExploreView = lazy(() => import('./components/ExploreView').then(m => ({ default: m.ExploreView })));
+const TempleMapView = lazy(() => import('./components/TempleMapView').then(m => ({ default: m.TempleMapView })));
+const ProfileView = lazy(() => import('./components/ProfileView').then(m => ({ default: m.ProfileView })));
+const AchievementsView = lazy(() => import('./components/AchievementsView').then(m => ({ default: m.AchievementsView })));
 import { AuthView } from './components/AuthView';
-import { NotificationsView } from './components/NotificationsView';
-import { FestivalsListView } from './components/FestivalsListView';
-import { FestivalDetailView } from './components/FestivalDetailView';
+const NotificationsView = lazy(() => import('./components/NotificationsView').then(m => ({ default: m.NotificationsView })));
+const FestivalsListView = lazy(() => import('./components/FestivalsListView').then(m => ({ default: m.FestivalsListView })));
+const FestivalDetailView = lazy(() => import('./components/FestivalDetailView').then(m => ({ default: m.FestivalDetailView })));
 
-import { GratitudeModal } from './components/GratitudeModal';
-import { JapaCounterModal } from './components/JapaCounterModal';
-import { AddTaskModal } from './components/AddTaskModal';
-import { NotesModal } from './components/NotesModal';
+const GratitudeModal = lazy(() => import('./components/GratitudeModal').then(m => ({ default: m.GratitudeModal })));
+const JapaCounterModal = lazy(() => import('./components/JapaCounterModal').then(m => ({ default: m.JapaCounterModal })));
+const AddTaskModal = lazy(() => import('./components/AddTaskModal').then(m => ({ default: m.AddTaskModal })));
+const NotesModal = lazy(() => import('./components/NotesModal').then(m => ({ default: m.NotesModal })));
+import { fetchActiveSadhanaPractices } from './services/sadhana/practiceCatalog';
+import { practiceSessionStore, restorePracticeProgress } from './services/sadhana/practiceSessions';
+
+import { readRegistrationDraft } from './lib/registrationDraft';
+
+const LoadingShell = () => <div className="min-h-screen bg-[#0A0A0A]" aria-busy="true"><span className="sr-only">Restoring session</span></div>;
+let restoration: ReturnType<typeof getSessionUser> | undefined;
+const restoreSession = () => restoration ??= getSessionUser().finally(() => { restoration = undefined; });
 
 export default function App() {
-  const [showTempleJourney, setShowTempleJourney] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [startupError, setStartupError] = useState('');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [showTempleJourney, setShowTempleJourney] = useState(() => !!readJourney());
+  const [journeyMode, setJourneyMode] = useState<JourneyMode>(() => readJourney()?.mode ?? 'register');
   const [selectedFestivalId, setSelectedFestivalId] = useState<string | null>(() => festivalLocation(window.location.hash).festivalId);
   const [selectedOccurrenceId, setSelectedOccurrenceId] = useState<string | null>(() => festivalLocation(window.location.hash).occurrenceId);
 
   const [showSplash, setShowSplash] = useState<boolean>(() => {
+    if (readJourney()) return false;
     try {
       const saved = localStorage.getItem('sanatana_user');
       if (saved) {
@@ -47,7 +65,19 @@ export default function App() {
   });
   const [currentTab, setCurrentTab] = useState<NavTab>(() => {
     const tab = festivalLocation(window.location.hash).tab;
-    return ['home','library','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'].includes(tab) ? tab as NavTab : 'home';
+    const VALID_TABS = ['home','music','library','pravachanalu','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'];
+    if (VALID_TABS.includes(tab)) return tab as NavTab;
+    try {
+      const saved = localStorage.getItem('sanatana_user');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.isLoggedIn) {
+          const last = localStorage.getItem('harved_last_tab');
+          if (last && VALID_TABS.includes(last) && last !== 'auth') return last as NavTab;
+        }
+      }
+    } catch {}
+    return 'home';
   });
   useEffect(() => {
     if (!window.history.state?.tab) window.history.replaceState({ ...window.history.state, tab: currentTab }, '');
@@ -56,7 +86,7 @@ export default function App() {
       const tab = location.tab || window.history.state?.tab;
       setSelectedFestivalId(location.festivalId);
       setSelectedOccurrenceId(location.occurrenceId);
-      if (['home','library','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'].includes(tab)) setCurrentTab(tab);
+      if (['home','music','library','pravachanalu','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'].includes(tab)) setCurrentTab(tab);
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
@@ -95,6 +125,30 @@ export default function App() {
     };
   });
 
+  useEffect(() => {
+    let active = true;
+    setStartupError('');
+    void (readJourney() ? Promise.resolve(null) : restoreSession()).then(session => {
+      if (!active) return;
+      if (readJourney()) {
+        setUser(prev => ({ ...prev, isLoggedIn: false }));
+        setCurrentTab('auth'); setShowSplash(false); setShowTempleJourney(true);
+      } else if (session) {
+        const lastTab = (() => { try { const t = localStorage.getItem('harved_last_tab'); return (t && t !== 'auth') ? t as NavTab : 'home'; } catch { return 'home' as NavTab; } })();
+        setUser(prev => ({ ...prev, id: session.id, name: session.fullName, email: session.email,
+          avatar: session.avatarUrl ?? '', dayStreak: session.dayStreak, booksRead: session.booksRead,
+          eventsCount: session.eventsCount, chantCount: session.chantCount, isLoggedIn: true }));
+        setCurrentTab(lastTab);
+        setShowSplash(false);
+      } else {
+        setUser(prev => ({ ...prev, isLoggedIn: false }));
+        setShowSplash(true);
+      }
+      setAuthReady(true);
+    }).catch(error => { if (active) setStartupError(error?.message || 'Could not restore your session.'); });
+    return () => { active = false; };
+  }, [restoreAttempt]);
+
   // Persistent Sadhana Tasks State
   const [sadhanaTasks, setSadhanaTasks] = useState<SadhanaTask[]>(() => {
     const saved = localStorage.getItem('sanatana_sadhana');
@@ -114,33 +168,15 @@ export default function App() {
 
   // Sync state to local storage
   useEffect(() => {
-    let alive = true;
-    async function syncChant() {
-      if (!auth.currentUser) return;
-      const uid = auth.currentUser.uid;
-      try {
-        const progress = await chantApi<ChantMe>('/me');
-        if (!alive || auth.currentUser?.uid !== uid) return;
-        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-        const completed = progress.stats.some(day => day.practice_date === today && day.completed_sessions > 0);
-        setUser(previous => ({ ...previous, chantCount: progress.totals.repetitions }));
-        setSadhanaTasks(previous => previous.map(task => task.type === 'chanting' ? { ...task, completed } : task));
-      } catch { /* Chant screens display actionable errors; preserve other Sadhana tasks. */ }
-    }
-    // Public browsing/login never requires the private Chant API. Refresh totals
-    // only after an explicit, successful private operation emits chant-progress.
-    window.addEventListener('chant-progress', syncChant);
-    return () => { alive = false; window.removeEventListener('chant-progress', syncChant); };
-  }, []);
-
-  // Sync state to local storage
-  useEffect(() => {
-    localStorage.setItem('sanatana_user', JSON.stringify(user));
-  }, [user]);
+    if (authReady) localStorage.setItem('sanatana_user', JSON.stringify(user));
+  }, [user, authReady]);
 
   useEffect(() => {
     localStorage.setItem('sanatana_sadhana', JSON.stringify(sadhanaTasks));
   }, [sadhanaTasks]);
+
+  const [musicVisited, setMusicVisited] = useState(currentTab === 'music');
+  useEffect(() => { if (currentTab === 'music') setMusicVisited(true); }, [currentTab]);
 
   const handleTabChange = (tab: NavTab) => {
     if (tab !== currentTab || window.history.state?.sadhanaPractice || window.history.state?.sadhanaView) {
@@ -148,6 +184,7 @@ export default function App() {
       window.dispatchEvent(new PopStateEvent('popstate'));
       window.scrollTo(0, 0);
     }
+    if (tab !== 'auth' && user.isLoggedIn) { try { localStorage.setItem('harved_last_tab', tab); } catch {} }
     if (tab !== 'festivals') setSelectedFestivalId(null);
     if (currentTab === 'home' && tab !== 'home') {
       dispatchHomeHeroSession({ type: 'left-home' });
@@ -190,6 +227,22 @@ export default function App() {
     language: string;
   }) => {
     setUser(prev => ({ ...prev, reading_progress: progress }));
+    void (async () => {
+      try {
+        const practices = await fetchActiveSadhanaPractices();
+        const practice = practices.find(item => item.category === 'scripture_reading');
+        if (!practice) return;
+        const session = await practiceSessionStore.loadOrStart(practice);
+        const restored = restorePracticeProgress(session);
+        await practiceSessionStore.save(practice, session, {
+          ...restored,
+          readingProgress: progress,
+        }, 'in_progress');
+        window.dispatchEvent(new Event('sadhana-progress'));
+      } catch (error) {
+        console.error('[Scripture reading progress]', error);
+      }
+    })();
   };
 
   const handleSaveNote = (verseId: string, noteText: string) => {
@@ -211,6 +264,20 @@ export default function App() {
     setSadhanaTasks(prev =>
       prev.map(t => (t.type === 'gratitude' ? { ...t, completed: true } : t))
     );
+    return (async () => {
+      const practices = await fetchActiveSadhanaPractices();
+      const practice = practices.find(item => item.category === 'gratitude');
+      if (!practice) throw new Error('Gratitude practice is unavailable.');
+      const session = await practiceSessionStore.loadOrStart(practice);
+      const restored = restorePracticeProgress(session);
+      await practiceSessionStore.save(practice, session, {
+        ...restored,
+        submittedEntries: restored.submittedEntries + 1,
+        reflectionEntries: [...restored.reflectionEntries, blessingText].slice(-100),
+        manuallyCompleted: true,
+      }, 'completed');
+      window.dispatchEvent(new Event('sadhana-progress'));
+    })();
   };
 
   const handleCompleteChanting = (count: number) => {
@@ -234,11 +301,12 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
+    await logout();
+    try { localStorage.removeItem('harved_last_tab'); } catch {}
     setIsChantingOpen(false);
     setUser(prev => ({ ...prev, isLoggedIn: false }));
     dispatchHomeHeroSession({ type: 'signed-out' });
-    handleTabChange('auth');
+    setShowSplash(true);
   };
 
   const handleSignInSuccess = (userData: Partial<UserProfile>) => {
@@ -253,6 +321,12 @@ export default function App() {
     if (currentTab === 'auth' || !user.isLoggedIn) {
       return (
         <AuthView
+          onReplayIntro={() => {
+            clearJourney();
+            setJourneyMode('register');
+            setShowSplash(false);
+            setShowTempleJourney(true);
+          }}
           onSignInSuccess={handleSignInSuccess}
           onTabChange={handleTabChange}
         />
@@ -314,6 +388,17 @@ export default function App() {
             onOpenChantingModal={() => setIsChantingOpen(true)}
             onOpenAddTaskModal={() => setIsAddTaskOpen(true)}
             streakDays={user.dayStreak}
+            onTabChange={handleTabChange}
+          />
+        );
+
+      case 'music':
+        return null;
+
+      case 'pravachanalu':
+        return (
+          <PravachanaluView
+            onBack={() => handleTabChange('home')}
             onTabChange={handleTabChange}
           />
         );
@@ -400,29 +485,45 @@ export default function App() {
     }
   };
 
+  if (startupError) return <div role="alert" className="min-h-screen grid place-content-center bg-[#0A0A0A] text-[#f2c377] p-5"><p>{startupError}</p><button onClick={() => setRestoreAttempt(n => n + 1)}>Retry</button></div>;
+  if (!authReady) return <LoadingShell />;
+
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] font-sans selection:bg-[#f2c377]/30">
       {/* Splash Screen */}
       {showSplash && (
         <SplashModal
-          onEnter={() => {
+          onEnter={mode => {
+            clearJourney();
+            setJourneyMode(mode);
             setShowSplash(false);
+            if (!user.isLoggedIn) setCurrentTab('auth');
             setShowTempleJourney(true);
           }}
         />
       )}
 
       {showTempleJourney && (
-        <TempleJourney
-          onComplete={() => {
+        <AuthenticationJourney
+          mode={journeyMode}
+          onEnter={profile => {
+            handleSignInSuccess(profile);
             setShowTempleJourney(false);
-            if (!user.isLoggedIn) setCurrentTab('auth');
+            handleTabChange('home');
+          }}
+          onSwitchToLogin={() => {
+            clearJourney();
+            setJourneyMode('login');
           }}
         />
       )}
 
       {/* Main Active View */}
-      <main>{renderActiveTab()}</main>
+      <main><PageContentBoundary page={currentTab}>{!showSplash && !showTempleJourney && renderActiveTab()}</PageContentBoundary></main>
+
+      {!showSplash && !showTempleJourney && user.isLoggedIn && (musicVisited || currentTab === 'music') && <Suspense fallback={<div className="fixed inset-0 z-40 mx-auto max-w-md bg-[#19120e] p-5 pt-16"><ContentSkeleton kind="albums" /></div>}><DevotionalAudioView userId={user.email} active={currentTab === 'music'} onBack={() => handleTabChange('home')} onProfile={() => handleTabChange('profile')} onNotifications={() => handleTabChange('notifications')} /></Suspense>}
+
+      {!showSplash && !showTempleJourney && user.isLoggedIn && <GlobalAudioPlayer userId={user.email} route={currentTab} />}
 
       {/* Global Bottom Navigation */}
       {!showSplash && !showTempleJourney && currentTab !== 'auth' && user.isLoggedIn && !showTempleMap && currentTab !== 'festivals' && (
@@ -434,27 +535,28 @@ export default function App() {
       )}
 
       {/* Modals */}
-      <GratitudeModal
+      <Suspense fallback={null}>
+      {isGratitudeOpen && <GratitudeModal
         entries={user.gratitudeLogs}
         isOpen={isGratitudeOpen}
         onClose={() => setIsGratitudeOpen(false)}
         onSaveGratitude={handleSaveGratitude}
-      />
+      />}
 
-      <JapaCounterModal
+      {isChantingOpen && <JapaCounterModal
         preferredLanguage={user.preferred_reading_language}
         isOpen={isChantingOpen}
         onClose={() => setIsChantingOpen(false)}
         onCompleteChanting={handleCompleteChanting}
-      />
+      />}
 
-      <AddTaskModal
+      {isAddTaskOpen && <AddTaskModal
         isOpen={isAddTaskOpen}
         onClose={() => setIsAddTaskOpen(false)}
         onAddTask={handleAddCustomTask}
-      />
+      />}
 
-      <NotesModal
+      {isNotesOpen && <NotesModal
         isOpen={isNotesOpen}
         onClose={() => setIsNotesOpen(false)}
         bookmarks={user.bookmarks}
@@ -462,7 +564,8 @@ export default function App() {
         notes={user.notes}
         onSaveNote={handleSaveNote}
         onRemoveBookmark={handleToggleBookmark}
-      />
+      />}
+      </Suspense>
     </div>
   );
 }

@@ -1,149 +1,159 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface SplashModalProps {
-  onEnter: () => void;
+  onEnter: (mode: 'register' | 'login') => void;
 }
 
 export const SplashModal: React.FC<SplashModalProps> = ({ onEnter }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [phase, setPhase] = useState(0);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animationFrameId: number;
-    let particles: Array<{
-      x: number;
-      y: number;
-      size: number;
-      speedX: number;
-      speedY: number;
-      life: number;
-    }> = [];
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    // Initial ambient golden sparks
-    for (let i = 0; i < 40; i++) {
-      particles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        size: Math.random() * 2 + 1,
-        speedX: (Math.random() - 0.5) * 0.8,
-        speedY: (Math.random() - 0.5) * 0.8,
-        life: Math.random(),
-      });
-    }
-
-    const animate = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      particles.forEach((p, idx) => {
-        p.x += p.speedX;
-        p.y += p.speedY;
-        p.life -= 0.003;
-
-        if (p.life <= 0) {
-          p.x = Math.random() * canvas.width;
-          p.y = Math.random() * canvas.height;
-          p.life = 1;
-        }
-
-        ctx.globalAlpha = p.life * 0.6;
-        ctx.fillStyle = '#f2c377';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      animationFrameId = requestAnimationFrame(animate);
-    };
-
-    animate();
-
-    const handlePointerMove = (e: MouseEvent | TouchEvent) => {
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-      for (let i = 0; i < 3; i++) {
-        particles.push({
-          x: clientX,
-          y: clientY,
-          size: Math.random() * 2.5 + 1,
-          speedX: (Math.random() - 0.5) * 2,
-          speedY: (Math.random() - 0.5) * 2,
-          life: 1,
-        });
-      }
-    };
-
-    window.addEventListener('mousemove', handlePointerMove);
-    window.addEventListener('touchstart', handlePointerMove);
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('mousemove', handlePointerMove);
-      window.removeEventListener('touchstart', handlePointerMove);
-    };
+    // Staggered entrance: bg(0) → title(1) → tagline(2) → buttons(3) → lotus(4)
+    const timers = [
+      setTimeout(() => setPhase(1), 300),
+      setTimeout(() => setPhase(2), 900),
+      setTimeout(() => setPhase(3), 1400),
+      setTimeout(() => setPhase(4), 1900),
+    ];
+    return () => timers.forEach(clearTimeout);
   }, []);
 
   return (
     <div
-      onClick={onEnter}
-      className="fixed inset-0 z-[100] bg-[#0A0A0A] flex flex-col items-center justify-center cursor-pointer select-none overflow-hidden transition-opacity duration-1000"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-end select-none overflow-hidden"
+      style={{ background: '#0a0805' }}
     >
-      {/* Background Canvas Particles */}
-      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-10" />
+      {/* Background image */}
+      <img
+        src="/splash.png"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-top pointer-events-none"
+        style={{ objectPosition: '50% 20%' }}
+      />
 
-      {/* Radial Vignette Overlay */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(0,0,0,0.85)_100%)] pointer-events-none z-20" />
+      {/* Dark gradient overlay — bottom two-thirds for text readability */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(5,3,1,0.55) 55%, rgba(5,3,1,0.88) 75%, rgba(5,3,1,0.97) 100%)',
+        }}
+      />
 
-      {/* Main Content */}
-      <div className="relative z-30 flex flex-col items-center text-center px-6 max-w-lg">
-        {/* Sacred Central Om Symbol */}
-        <div className="mb-12 animate-om">
-          <span className="text-[120px] font-cinzel leading-none bg-gradient-to-br from-[#f2c377] to-[#b98d28] bg-clip-text text-transparent select-none drop-shadow-[0_0_35px_rgba(242,195,119,0.5)]">
-            ॐ
-          </span>
-        </div>
+      {/* Content — sits above gradient */}
+      <div
+        className="relative z-10 h-full w-full flex flex-col items-center justify-between"
+        style={{
+          paddingTop: 'max(env(safe-area-inset-top, 0px), clamp(24px, 6vh, 56px))',
+          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 16px)',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div className="flex flex-col items-center text-center">
+          {/* Centred lotus */}
+          <div
+            style={{
+              opacity: phase >= 4 ? 0.75 : 0,
+              transition: 'opacity 0.8s ease-out',
+              marginBottom: '0.5rem',
+            }}
+          >
+            <img
+              src="/logo3.png"
+              alt=""
+              aria-hidden="true"
+              style={{
+                width: 80,
+                height: 'auto',
+                display: 'block',
+              }}
+            />
+          </div>
 
-        {/* Branding Section */}
-        <div className="space-y-3">
-          <h1 className="font-cinzel text-[#f2c377] font-bold text-3xl md:text-4xl tracking-[0.25em] drop-shadow-lg">
-            SANATANA
+          {/* HARIVED title */}
+          <h1
+            className="font-cinzel text-center tracking-[0.22em] select-none"
+            style={{
+              fontSize: 'clamp(2rem, 9vw, 3.25rem)',
+              color: '#f2c377',
+              textShadow: '0 0 32px rgba(242,195,119,0.55), 0 2px 8px rgba(0,0,0,0.8)',
+              opacity: phase >= 1 ? 1 : 0,
+              transform: phase >= 1 ? 'translateY(0)' : 'translateY(14px)',
+              transition: 'opacity 0.7s ease-out, transform 0.7s ease-out',
+              marginBottom: '0.5rem',
+            }}
+          >
+            HARIVED
           </h1>
-          <p className="font-label-sm text-[#d2c4b3]/80 tracking-[0.2em] uppercase text-xs">
-            Eternal Wisdom. Timeless Truth.
+
+          {/* Tagline */}
+          <p
+            className="text-center font-garamond"
+            style={{
+              fontSize: 'clamp(0.95rem, 4vw, 1.15rem)',
+              color: '#e8dcc8',
+              maxWidth: '72vw',
+              lineHeight: 1.55,
+              opacity: phase >= 2 ? 1 : 0,
+              transform: phase >= 2 ? 'translateY(0)' : 'translateY(10px)',
+              transition: 'opacity 0.65s ease-out, transform 0.65s ease-out',
+            }}
+          >
+            A journey of wisdom, values and spiritual growth.
           </p>
         </div>
 
-        {/* Tap to enter hint */}
-        <div className="mt-12">
+        {/* Login + Register buttons */}
+        <div
+          className="flex flex-row gap-3 w-full justify-center px-6"
+          style={{
+            opacity: phase >= 3 ? 1 : 0,
+            transform: phase >= 3 ? 'translateY(0)' : 'translateY(10px)',
+            transition: 'opacity 0.6s ease-out, transform 0.6s ease-out',
+            marginBottom: 24,
+          }}
+        >
+          {/* Login — outlined */}
           <button
-            onClick={e => { e.stopPropagation(); onEnter(); }}
-            className="px-6 py-2.5 rounded-full border border-[#f2c377]/40 bg-[#1f1713]/60 backdrop-blur-md text-[#f2c377] font-label-sm uppercase tracking-widest text-xs hover:bg-[#f2c377]/20 transition-all"
+            onClick={() => onEnter('login')}
+            className="flex-1 font-label-sm uppercase tracking-widest"
+            style={{
+              maxWidth: 160,
+              padding: '0.75rem 1rem',
+              borderRadius: 999,
+              border: '1.5px solid rgba(242,195,119,0.6)',
+              background: 'rgba(10,8,5,0.55)',
+              color: '#f2c377',
+              fontSize: '0.75rem',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+              minHeight: 44,
+            }}
           >
-            Enter Sanctuary
+            Login
+          </button>
+
+          {/* Register — golden gradient */}
+          <button
+            onClick={() => onEnter('register')}
+            className="flex-1 font-label-sm uppercase tracking-widest"
+            style={{
+              maxWidth: 160,
+              padding: '0.75rem 1rem',
+              borderRadius: 999,
+              border: 'none',
+              background: 'linear-gradient(135deg, #f2c377 0%, #c9922a 55%, #a06c10 100%)',
+              color: '#1a0f00',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              boxShadow: '0 0 18px rgba(242,195,119,0.45)',
+              minHeight: 44,
+            }}
+          >
+            Register
           </button>
         </div>
-      </div>
-
-      {/* Progress Footer */}
-      <div className="fixed bottom-12 left-0 right-0 flex flex-col items-center z-30 pointer-events-none">
-        <div className="w-32 h-[1px] bg-gradient-to-r from-transparent via-[#f2c377]/40 to-transparent relative overflow-hidden mb-4">
-          <div className="absolute inset-0 bg-[#f2c377] animate-pulse-slow" />
-        </div>
-        <span className="text-[11px] font-label-sm text-[#f2c377]/70 tracking-[0.3em] uppercase">
-          Invoking Peace
-        </span>
       </div>
     </div>
   );

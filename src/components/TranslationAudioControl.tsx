@@ -1,3 +1,4 @@
+import { registerAudioFocus } from '../lib/audioFocus';
 import { LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TRANSLATION_AUDIO_ENDPOINT } from '../lib/api';
@@ -104,7 +105,7 @@ export function TranslationAudioControl({
       const objectUrl = URL.createObjectURL(blob);
       objectUrlRef.current = objectUrl;
 
-      const player = new Audio(objectUrl);
+      const player = registerAudioFocus(new Audio(objectUrl));
       audioRef.current = player;
       player.onended = () => setState('paused');
       player.onerror = () => {
