@@ -1,5 +1,5 @@
 """
-Generate Android launcher icon assets from public/logo2.png.
+Generate Android launcher icon assets from public/logo3.png.
 Outputs:
   - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png        (legacy square)
   - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_round.png  (legacy circle)
