@@ -1,4 +1,5 @@
 @import "./components/bottom-nav.css";
+@import "./components/SacredScroll.css";
 @import "tailwindcss";
 
 @layer base {

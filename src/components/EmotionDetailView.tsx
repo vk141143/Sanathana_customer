@@ -4,26 +4,26 @@ import { NavTab } from '../types';
 export interface SupabaseEmotion {
   id: string;
   name: string;
-  tagline: string;
-  card_image_url: string;
-  banner_image_url: string;
-  outside_image_url: string;
-  gita_sanskrit: string;
-  gita_reference: string;
-  gita_transliteration: string;
-  gita_translation: string;
-  gita_image_url: string;
-  what_it_means: string;
-  means_image_url: string;
-  example_text: string;
-  example_image_url: string;
-  how_to_overcome: { title: string; sub: string }[];
-  mantra_sanskrit: string;
-  mantra_transliteration: string;
-  mantra_meaning: string;
-  mantra_image_url: string;
-  is_active: boolean;
-  sort_order: number;
+  tagline: string | null;
+  card_image_url: string | null;
+  banner_image_url: string | null;
+  outside_image_url: string | null;
+  gita_sanskrit: string | null;
+  gita_reference: string | null;
+  gita_transliteration: string | null;
+  gita_translation: string | null;
+  gita_image_url: string | null;
+  what_it_means: string | null;
+  means_image_url: string | null;
+  example_text: string | null;
+  example_image_url: string | null;
+  how_to_overcome: unknown;
+  mantra_sanskrit: string | null;
+  mantra_transliteration: string | null;
+  mantra_meaning: string | null;
+  mantra_image_url: string | null;
+  is_active: boolean | null;
+  sort_order: number | null;
 }
 
 interface Props {

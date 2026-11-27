@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { Headphones } from 'lucide-react';
+import { TextWizard } from './journey/TextWizard';
 
 interface Ticket {
   id: string;
@@ -17,6 +19,7 @@ interface Props {
   userEmail: string;
   userName: string;
   onBack: () => void;
+  embedded?: boolean;
 }
 
 const gold = '#f2c377';
@@ -40,7 +43,7 @@ function fmtDate(iso: string) {
     ' · ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 }
 
-export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack }) => {
+export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embedded = false }) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -132,33 +135,59 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack }) =>
     setEditDesc(ticket.description);
   };
 
-  return (
-    <div className="fixed inset-0 z-[70] flex flex-col max-w-lg mx-auto bg-[#0A0A0A] overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-5 pt-12 pb-4 shrink-0 border-b border-[#f2c377]/10">
-        <button onClick={onBack}
-          className="flex items-center justify-center rounded-full active:scale-90 transition-transform"
-          style={{ width: 38, height: 38, background: 'rgba(242,195,119,0.08)', border: '1px solid rgba(242,195,119,0.2)' }}>
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M12 3L6 9l6 6" stroke={gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </button>
-        <div className="flex-1">
-          <h1 className="font-cinzel text-lg font-bold" style={{ color: gold }}>Contact Us</h1>
-          <p className="text-xs text-[#d2c4b3]/50">Raise a support ticket</p>
-        </div>
-        <svg className="w-6 h-6" style={{ color: gold }} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-        </svg>
-      </div>
+  const wizardText = (text: string, delay = 0) => embedded
+    ? <TextWizard variant="cinematic" delay={delay} duration={0.58} text={text} />
+    : text;
 
-      <div className="flex-1 overflow-y-auto px-5 py-5 pb-10 space-y-6">
+  return (
+    <div className={embedded ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'fixed inset-0 z-[70] mx-auto flex max-w-lg flex-col overflow-hidden bg-[#0A0A0A]'}>
+      {/* Header */}
+      {embedded ? (
+        <>
+          <div className="flex shrink-0 items-center justify-between px-4 pt-4">
+            <button type="button" onClick={onBack} aria-label="Back to profile" className="grid h-9 w-9 place-items-center rounded-full border border-[#e4c47d]/28 bg-[#5b391c]/35 text-[#f2ce83]">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M12 3L6 9l6 6" stroke={gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+            <span className="h-9 w-9" />
+            <span className="h-9 w-9" aria-hidden="true" />
+          </div>
+          <div className="shrink-0 px-4 pb-3 pt-1 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-[13px] border border-[#efbd58]/55 bg-[rgba(39,26,15,.64)] text-[#ffcf69] shadow-[0_0_18px_rgba(242,184,76,.18)]">
+              <Headphones className="h-6 w-6" strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <h1 className="mt-2 font-garamond text-xl font-semibold text-[#fff0cf]">{wizardText('Contact Us')}</h1>
+            <p className="mt-0.5 text-[11px] text-[#f1e0c3]/75">{wizardText("We're here to help you", 0.12)}</p>
+          </div>
+        </>
+      ) : (
+        <div className="flex shrink-0 items-center gap-3 border-b border-[#f2c377]/10 px-5 pb-4 pt-12">
+          <button onClick={onBack}
+            aria-label="Back to profile"
+            className="flex items-center justify-center rounded-full active:scale-90 transition-transform"
+            style={{ width: 38, height: 38, background: 'rgba(242,195,119,0.08)', border: '1px solid rgba(242,195,119,0.2)' }}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M12 3L6 9l6 6" stroke={gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
+          <div className="flex-1">
+            <h1 className="font-cinzel text-lg font-bold" style={{ color: gold }}>Contact Us</h1>
+            <p className="text-xs text-[#d2c4b3]/50">Raise a support ticket</p>
+          </div>
+          <svg className="w-6 h-6" style={{ color: gold }} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+          </svg>
+        </div>
+      )}
+
+      <div className={`min-h-0 flex-1 overflow-y-auto space-y-6 ${embedded ? 'px-4 pb-5 pt-1' : 'px-5 py-5 pb-10'}`}>
         {/* New Ticket Form */}
         <div className="rounded-2xl p-5 space-y-4" style={{ background: 'rgba(242,195,119,0.04)', border: '1px solid rgba(242,195,119,0.12)' }}>
-          <p className="font-cinzel text-sm font-bold" style={{ color: gold }}>New Ticket</p>
+          <p className="font-cinzel text-sm font-bold" style={{ color: gold }}>{wizardText('New Ticket', 0.18)}</p>
 
           <div className="space-y-1">
-            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">Title</label>
+            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Title', 0.24)}</label>
             <input
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -169,7 +198,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack }) =>
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">Description</label>
+            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Description', 0.3)}</label>
             <textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
@@ -189,13 +218,13 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack }) =>
             className="w-full py-3 rounded-xl font-cinzel text-sm font-bold uppercase tracking-widest transition-opacity disabled:opacity-50"
             style={{ background: `linear-gradient(135deg, ${gold}, #b8960c)`, color: '#0A0A0A' }}
           >
-            {submitting ? 'Sending…' : 'Send Ticket'}
+            {wizardText(submitting ? 'Sending…' : 'Send Ticket', 0.36)}
           </button>
         </div>
 
         {/* My Tickets */}
         <div>
-          <p className="font-cinzel text-sm font-bold mb-3" style={{ color: gold }}>My Tickets</p>
+          <p className="font-cinzel text-sm font-bold mb-3" style={{ color: gold }}>{wizardText('My Tickets', 0.24)}</p>
 
           {loading && (
             <div className="flex justify-center py-8">
@@ -204,21 +233,21 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack }) =>
           )}
 
           {!loading && tickets.length === 0 && (
-            <p className="text-xs text-center py-8 text-[#d2c4b3]/40">No tickets raised yet.</p>
+            <p className="text-xs text-center py-8 text-[#d2c4b3]/40">{wizardText('No tickets raised yet.', 0.32)}</p>
           )}
 
           <div className="space-y-3">
-            {tickets.map(ticket => (
+            {tickets.map((ticket, index) => (
               <div key={ticket.id} className="rounded-2xl p-4"
                 style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(242,195,119,0.1)' }}>
                 <div className="flex items-start justify-between gap-2 mb-2">
-                  <p className="text-sm font-medium text-[#e5e2e1] leading-tight flex-1">{ticket.title}</p>
+                  <p className="text-sm font-medium text-[#e5e2e1] leading-tight flex-1">{wizardText(ticket.title, Math.min(0.3 + index * 0.06, 0.55))}</p>
                   <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-widest"
                     style={{ background: STATUS_COLORS[ticket.status], color: STATUS_TEXT[ticket.status] }}>
                     {ticket.status}
                   </span>
                 </div>
-                <p className="text-xs text-[#d2c4b3]/50 line-clamp-2 mb-3">{ticket.description}</p>
+                <p className="text-xs text-[#d2c4b3]/50 line-clamp-2 mb-3">{wizardText(ticket.description, Math.min(0.36 + index * 0.06, 0.6))}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] text-[#d2c4b3]/35">{fmtDate(ticket.created_at)}</span>
                   <button onClick={() => openView(ticket)}

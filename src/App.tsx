@@ -33,11 +33,11 @@ const FestivalDetailView = lazy(() => import('./components/FestivalDetailView').
 const GratitudeModal = lazy(() => import('./components/GratitudeModal').then(m => ({ default: m.GratitudeModal })));
 const JapaCounterModal = lazy(() => import('./components/JapaCounterModal').then(m => ({ default: m.JapaCounterModal })));
 const AddTaskModal = lazy(() => import('./components/AddTaskModal').then(m => ({ default: m.AddTaskModal })));
-const NotesModal = lazy(() => import('./components/NotesModal').then(m => ({ default: m.NotesModal })));
 import { fetchActiveSadhanaPractices } from './services/sadhana/practiceCatalog';
 import { practiceSessionStore, restorePracticeProgress } from './services/sadhana/practiceSessions';
 
 import { readRegistrationDraft } from './lib/registrationDraft';
+import { GITA_VERSES } from './data/scriptures';
 
 const LoadingShell = () => <div className="min-h-screen bg-[#0A0A0A]" aria-busy="true"><span className="sr-only">Restoring session</span></div>;
 let restoration: ReturnType<typeof getSessionUser> | undefined;
@@ -164,7 +164,6 @@ export default function App() {
   const [isGratitudeOpen, setIsGratitudeOpen] = useState(false);
   const [isChantingOpen, setIsChantingOpen] = useState(false);
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
-  const [isNotesOpen, setIsNotesOpen] = useState(false);
 
   // Sync state to local storage
   useEffect(() => {
@@ -243,13 +242,6 @@ export default function App() {
         console.error('[Scripture reading progress]', error);
       }
     })();
-  };
-
-  const handleSaveNote = (verseId: string, noteText: string) => {
-    setUser(prev => ({
-      ...prev,
-      notes: { ...prev.notes, [verseId]: noteText },
-    }));
   };
 
   const handleSaveGratitude = (blessingText: string) => {
@@ -426,10 +418,10 @@ export default function App() {
         return (
           <ProfileView
             user={user}
+            verses={GITA_VERSES}
             onTabChange={handleTabChange}
             onSignOut={handleSignOut}
-            onOpenBookmarksModal={() => setIsNotesOpen(true)}
-            onOpenNotesModal={() => setIsNotesOpen(true)}
+            onRemoveBookmark={handleToggleBookmark}
           />
         );
 
@@ -556,15 +548,6 @@ export default function App() {
         onAddTask={handleAddCustomTask}
       />}
 
-      {isNotesOpen && <NotesModal
-        isOpen={isNotesOpen}
-        onClose={() => setIsNotesOpen(false)}
-        bookmarks={user.bookmarks}
-        allVerses={[]}
-        notes={user.notes}
-        onSaveNote={handleSaveNote}
-        onRemoveBookmark={handleToggleBookmark}
-      />}
       </Suspense>
     </div>
   );

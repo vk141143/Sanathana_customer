@@ -7,6 +7,21 @@ export interface ReadingStage { id: StageId; title: string; blocks: ReadingBlock
 export function getReadingStages(topic: SupabaseEmotion, kind: TopicKind = 'emotion'): ReadingStage[] {
   const block = (id: string, text: string | null | undefined, extra: Partial<ReadingBlock> = {}): ReadingBlock[] =>
     text?.trim() ? [{ id, text, ...extra }] : [];
+  const overcomeEntries = Array.isArray(topic.how_to_overcome) ? topic.how_to_overcome : [];
+  const overcomeBlocks = overcomeEntries.flatMap((practice, index) => {
+    if (typeof practice === 'string') {
+      return practice.trim() ? [{ id: `practice-${index}`, text: practice.trim() }] : [];
+    }
+    if (typeof practice === 'object' && practice !== null) {
+      const record = practice as Record<string, unknown>;
+      const title = typeof record.title === 'string' ? record.title.trim() : '';
+      const sub = typeof record.sub === 'string' ? record.sub.trim()
+        : typeof record.description === 'string' ? record.description.trim()
+        : typeof record.text === 'string' ? record.text.trim() : '';
+      return title || sub ? [{ id: `practice-${index}`, heading: title || undefined, text: sub }] : [];
+    }
+    return [];
+  });
   return [
     { id: 'understanding', title: `Understanding ${topic.name}`, blocks: block('introduction', topic.tagline) },
     { id: 'wisdom', title: kind === 'healing' ? 'Relevant Spiritual Wisdom' : 'What Does Bhagavad Gita Say?', blocks: [
@@ -22,8 +37,7 @@ export function getReadingStages(topic: SupabaseEmotion, kind: TopicKind = 'emot
     // No causes/application field exists in the current database.
     { id: 'application', title: kind === 'healing' ? 'Applying It in Everyday Life' : 'Why We Experience It', blocks: [] },
     { id: 'practices', title: kind === 'healing' ? 'Practices for Growth and Inner Balance' : 'How to Overcome or Manage It', blocks: [
-      ...(topic.how_to_overcome ?? []).flatMap((practice, index) => practice.title?.trim() || practice.sub?.trim()
-        ? [{ id: `practice-${index}`, heading: practice.title, text: practice.sub ?? '' }] : []),
+      ...overcomeBlocks,
       ...block('mantra', topic.mantra_sanskrit, { heading: 'Mantra for Inner Peace', kind: 'verse', lang: 'sa' }),
       ...block('mantra-transliteration', topic.mantra_transliteration, { lang: 'sa-Latn' }),
       ...block('mantra-meaning', topic.mantra_meaning),
