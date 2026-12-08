@@ -1,0 +1,135 @@
+/* Width and height guard preserves the existing phone landscape layout.
+   CSS pixels, not screenshot pixels, determine the layout on Android. */
+@media (min-width: 600px) and (min-height: 600px) {
+  :root {
+    --tablet-gutter: clamp(20px, 3vw, 64px);
+    --tablet-width: min(100%, 1800px);
+    --notification-width: var(--tablet-width);
+    --tablet-reading-width: 900px;
+    --tablet-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Explicit hooks on page shells and their fixed headers/controls. */
+  .tablet-page { max-width: var(--tablet-width); }
+  #root .tablet-page > :is(section, main) { min-width: 0; }
+  #root .music-shell, #root .music-player,
+  #root .meditation-view, #root .chant-exp-shell,
+  #root .pv-page, #root .pv-header, #root .pv-player-screen,
+  #root .sadhana-page, #root .gratitude-experience-inner {
+    width: var(--tablet-width);
+    max-width: var(--tablet-width);
+    margin-inline: auto;
+  }
+  #root .bottom-nav { max-width: var(--tablet-width); }
+  #root .app-header {
+    max-width: var(--tablet-width);
+    margin-inline: auto;
+    padding-inline: max(var(--tablet-gutter), env(safe-area-inset-left, 0px));
+  }
+  #root .pv-section, #root .pv-speaker-profile, #root .pv-track-list {
+    max-width: none;
+    padding-inline: var(--tablet-gutter);
+  }
+  #root .music-page, #root .gratitude-experience-inner {
+    padding-inline: var(--tablet-gutter);
+  }
+  #root .music-temple-hero, #root .music-detail-stage {
+    margin-inline: calc(-1 * var(--tablet-gutter));
+  }
+  #root .chant-exp-root[data-screen='home'] .chant-exp-header,
+  #root .chant-exp-player-tabs { width: var(--tablet-width); }
+  #root .chant-exp-shell { position: relative; }
+  #root .chant-exp-root[data-screen='home'] .chant-exp-header { inset-inline: 0; }
+  #root .chant-exp-hero--ch { height: clamp(420px, 52vw, 720px); }
+
+  /* Collections gain columns while individual rows retain their artwork,
+     typography, actions and reading order. */
+  #root .music-grid, #root .music-skeleton,
+  #root .pv-speakers-grid, #root .pv-albums-grid,
+  #root .meditation-library-list, #root .meditation-skeleton-list,
+  #root .chant-exp-content-list, #root .chant-exp-scripture-grid,
+  #root .tablet-collection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  #root .tablet-collection > * { margin-block: 0; min-width: 0; }
+  #root .music-gallery-surface .music-artwork { height: auto; aspect-ratio: 1.2; }
+  #root .sadhana-category-grid, #root .sadhana-dashboard-grid {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 18px;
+  }
+  #root .meditation-category-row, #root .music-categories,
+  #root .chant-exp-category-grid { gap: clamp(12px, 2vw, 28px); }
+  #root .home-discover > .flex { flex-wrap: wrap; }
+  #root .home-discover > .flex > button { flex: 1 1 180px; }
+
+  /* Long prose stays focused even when the surrounding page is wide. */
+  #root .sacred-reader, #root .healing-reader article,
+  #root .meditation-script-card {
+    max-width: var(--tablet-reading-width);
+    margin-inline: auto;
+  }
+  #root .sacred-ink { padding-inline: clamp(32px, 5vw, 72px); }
+  #root .tablet-profile-panel {
+    max-width: min(100%, 960px);
+    height: min(760px, 70dvh);
+    min-height: 420px;
+  }
+  #root .music-player > :not(.music-topbar),
+  #root .pv-player-content {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+  #root .music-player-art-frame { width: min(38dvh, 420px); max-width: 420px; }
+  #root .music-mini, #root .pv-mini-player { width: calc(100% - 48px); max-width: 900px; }
+  #root .music-compact-player {
+    left: max(24px, calc((100vw - 900px) / 2));
+    right: max(24px, calc((100vw - 900px) / 2));
+    max-width: none;
+  }
+  #root .scripture-cinematic > .fixed.bottom-20 {
+    bottom: calc(92px + var(--tablet-bottom));
+  }
+  #root .scripture-cinematic { padding-bottom: calc(180px + var(--tablet-bottom)); }
+  #root .scripture-cinematic button { min-height: 44px; }
+  #root .chant-container { max-width: var(--tablet-width); }
+  #root .chant-detail, #root .chant-practice { max-width: var(--tablet-reading-width); }
+
+  /* Dialogs are intentionally narrower than page shells. Scroll the content
+     rather than letting controls escape the visual viewport. */
+  #root .source-info-sheet, #root .meditation-sheet {
+    width: min(90vw, 720px);
+    max-width: 720px;
+    max-height: calc(100dvh - 48px - var(--app-safe-top) - var(--tablet-bottom));
+  }
+  #root .tablet-dialog, #root .glass-panel, #root .journey-confirm,
+  #root [role='dialog']:not(.music-player):not(.chant-exp-root) {
+    max-height: calc(100dvh - 48px - var(--app-safe-top) - var(--tablet-bottom));
+    overflow-y: auto;
+  }
+  #root .journey-question:not(.journey-question-final) {
+    width: min(70vw, 560px);
+    left: 50%;
+    transform: translate(-50%, -20%);
+  }
+  #root .journey-question-final { width: min(70vw, 560px); }
+  #root .tablet-form { max-width: 560px; }
+  #root .tablet-scripture { padding-top: var(--app-safe-top); }
+  #root .tablet-scripture > header.fixed { top: var(--app-safe-top); }
+}
+
+@media (min-width: 1024px) and (min-height: 600px) {
+  #root .home-view {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+  }
+  #root .home-view > section:first-child,
+  #root .home-view > .home-discover { grid-column: 1 / -1; }
+  #root .meditation-home-sections { padding-inline: var(--tablet-gutter); }
+  #root .chant-exp-content { padding-inline: var(--tablet-gutter); }
+  #root .chant-exp-hero--ch { margin-inline: calc(-1 * var(--tablet-gutter)); }
+}

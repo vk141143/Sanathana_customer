@@ -13,6 +13,7 @@ export interface PublishedScripture {
   name: string;
   description: string;
   cover_image_url: string;
+  category?: string;
   status?: string;
   image?: string;
 }
@@ -30,6 +31,11 @@ export interface PublishedChapter {
   totalVerses?: number;
   image?: string;
   status?: string;
+}
+
+export interface PublishedScriptureCounts {
+  chapters: number;
+  slokas: number | null;
 }
 
 export interface DynamicVerse {
@@ -99,6 +105,7 @@ export const normalizePublishedScripture = (row: any): PublishedScripture => ({
   name: normalizeString(row.name ?? row.title, 'Untitled scripture'),
   description: normalizeString(row.description ?? row.summary ?? row.short_description ?? '', ''),
   cover_image_url: getScriptureCoverUrl(row),
+  category: normalizeString(row.category ?? row.category_name ?? '', ''),
   status: normalizeString(row.status, ''),
   image: getScriptureCoverUrl(row),
 });
@@ -108,6 +115,10 @@ export const normalizePublishedChapter = (row: any): PublishedChapter => {
   const titleText = normalizeString(row.title ?? row.name ?? `Chapter ${chapterNumber}`, '');
   const subtitleText = normalizeString(row.subtitle ?? row.short_title ?? row.subTitle ?? '', '');
   const imageUrl = normalizeString(row.image_url ?? row.imageUrl ?? row.cover_image_url ?? row.coverImageUrl ?? '', '');
+  const rawSlokaCount = row.sloka_count ?? row.slokaCount ?? row.total_verses ?? row.totalVerses;
+  const slokaCount = rawSlokaCount === null || rawSlokaCount === undefined || rawSlokaCount === ''
+    ? undefined
+    : Number(rawSlokaCount);
 
   return {
     id: normalizeString(row.id, ''),
@@ -117,9 +128,9 @@ export const normalizePublishedChapter = (row: any): PublishedChapter => {
     subtitle: subtitleText,
     description: normalizeString(row.description ?? row.summary ?? '', ''),
     image_url: imageUrl,
-    sloka_count: Number(row.sloka_count ?? row.slokaCount ?? row.total_verses ?? row.totalVerses ?? 0),
+    sloka_count: slokaCount,
     number: chapterNumber,
-    totalVerses: Number(row.sloka_count ?? row.slokaCount ?? row.total_verses ?? row.totalVerses ?? 0),
+    totalVerses: slokaCount,
     image: imageUrl || FALLBACK_SCRIPTURE_IMAGE,
     status: normalizeString(row.status, ''),
   };
@@ -134,7 +145,7 @@ export async function fetchPublishedScriptures(): Promise<PublishedScripture[]> 
 
   if (error) {
     console.error('Scripture fetch failed:', error.message);
-    return [];
+    throw new Error('Unable to load scriptures. Please try again.');
   }
 
   return (data ?? []).map(normalizePublishedScripture).filter(item => item.id);
@@ -152,13 +163,41 @@ export async function fetchPublishedChapters(scriptureId: string): Promise<Publi
 
   if (error) {
     console.error('Chapter fetch failed:', error.message);
-    return [];
+    throw new Error('Unable to load chapters. Please try again.');
   }
 
   return (data ?? [])
     .map(normalizePublishedChapter)
     .filter(item => item.id)
     .sort((a, b) => (a.chapter_number ?? 0) - (b.chapter_number ?? 0));
+}
+
+export async function fetchPublishedScriptureCounts(
+  scriptureIds: string[],
+): Promise<Record<string, PublishedScriptureCounts>> {
+  const ids = [...new Set(scriptureIds.filter(Boolean))];
+  if (!ids.length) return {};
+
+  const { data, error } = await supabase
+    .from('chapters')
+    .select('scripture_id, sloka_count')
+    .in('scripture_id', ids)
+    .eq('status', 'Published');
+  if (error) {
+    console.error('Scripture counts fetch failed:', error.message);
+    throw new Error('Unable to load scripture counts. Please try again.');
+  }
+
+  const counts: Record<string, PublishedScriptureCounts> = {};
+  for (const id of ids) counts[id] = { chapters: 0, slokas: 0 };
+  for (const row of data ?? []) {
+    const count = counts[row.scripture_id];
+    if (!count) continue;
+    count.chapters += 1;
+    if (row.sloka_count === null || row.sloka_count === undefined) count.slokas = null;
+    else if (count.slokas !== null) count.slokas += Number(row.sloka_count);
+  }
+  return counts;
 }
 
 export async function fetchPublishedSlokas(chapterId: string): Promise<SlokaMetadata[]> {
@@ -171,16 +210,58 @@ export async function fetchPublishedSlokas(chapterId: string): Promise<SlokaMeta
     .order('verse_number', { ascending: true });
   if (error) {
     console.error('Slokas fetch failed:', error.message);
-    return [];
+    throw new Error('Unable to load Slokas. Please try again.');
   }
   return (data ?? []).map(normalizeSlokaMetadata).filter(s => s.id && s.json_url);
 }
 
-export async function fetchSlokaJson(jsonUrl: string): Promise<any> {
+const MAX_CACHED_VERSE_JSON = 256;
+const MAX_CONCURRENT_VERSE_JSON_FETCHES = 6;
+const verseJsonCache = new Map<string, any>();
+const verseJsonRequests = new Map<string, Promise<any>>();
+
+function cacheVerseJson(jsonUrl: string, payload: any): void {
+  verseJsonCache.delete(jsonUrl);
+  verseJsonCache.set(jsonUrl, payload);
+  if (verseJsonCache.size > MAX_CACHED_VERSE_JSON) {
+    const oldestUrl = verseJsonCache.keys().next().value;
+    if (oldestUrl !== undefined) verseJsonCache.delete(oldestUrl);
+  }
+}
+
+export function getCachedSlokaJson(jsonUrl: string): { found: boolean; payload: any } {
+  if (!jsonUrl || !verseJsonCache.has(jsonUrl)) return { found: false, payload: undefined };
+  const payload = verseJsonCache.get(jsonUrl);
+  cacheVerseJson(jsonUrl, payload);
+  return { found: true, payload };
+}
+
+async function fetchVerseJson(jsonUrl: string, cacheMode: RequestCache = 'default'): Promise<any> {
   if (!jsonUrl) throw new Error('No json_url provided');
-  const response = await fetch(jsonUrl);
-  if (!response.ok) throw new Error(`R2 fetch failed: ${response.status}`);
-  return response.json();
+
+  const cached = getCachedSlokaJson(jsonUrl);
+  if (cached.found) return cached.payload;
+
+  const pending = verseJsonRequests.get(jsonUrl);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const response = cacheMode === 'force-cache'
+      ? await fetch(jsonUrl, { cache: cacheMode })
+      : await fetch(jsonUrl);
+    if (!response.ok) throw new Error(`R2 fetch failed: ${response.status}`);
+    const payload = await response.json();
+    cacheVerseJson(jsonUrl, payload);
+    return payload;
+  })().finally(() => {
+    if (verseJsonRequests.get(jsonUrl) === request) verseJsonRequests.delete(jsonUrl);
+  });
+  verseJsonRequests.set(jsonUrl, request);
+  return request;
+}
+
+export function fetchSlokaJson(jsonUrl: string): Promise<any> {
+  return fetchVerseJson(jsonUrl);
 }
 
 export async function fetchAvailableLanguagesForChapter(scriptureId: string, chapterId: string): Promise<string[]> {
@@ -218,7 +299,7 @@ export async function fetchAvailableLanguagesForChapter(scriptureId: string, cha
   if (!jsonUrl) return [];
 
   try {
-    const payload = await fetch(jsonUrl, { cache: 'force-cache' }).then(r => r.json());
+    const payload = await fetchVerseJson(jsonUrl, 'force-cache');
     const langs = Object.keys(payload?.languages ?? {}).map(normalizeLanguageCode).filter(Boolean);
     return langs.length ? langs : [];
   } catch {
@@ -246,7 +327,7 @@ const getLanguageData = (payload: any, language: string): any => {
   return payload[normalized] ?? payload[language] ?? {};
 };
 
-const parseVersePayload = (payload: any, language: string, fallbackId: string): DynamicVerse => {
+export const parseVersePayload = (payload: any, language: string, fallbackId: string): DynamicVerse => {
   const langData = getLanguageData(payload, language);
   const verseNumber = Number(payload?.verse_number ?? payload?.verseNumber ?? payload?.number ?? 0);
   const sanskritText = normalizeString(
@@ -269,15 +350,66 @@ const parseVersePayload = (payload: any, language: string, fallbackId: string): 
   };
 };
 
-async function fetchVerseJson(jsonUrl: string): Promise<any> {
-  if (!jsonUrl) return null;
+type ChapterVerseLoad = { verses: DynamicVerse[]; hasFailures: boolean };
+const chapterVerseRequests = new Map<string, Promise<ChapterVerseLoad>>();
 
-  const response = await fetch(jsonUrl, { cache: 'force-cache' });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch verse JSON: ${response.status}`);
+async function fetchChapterVerseJson(jsonUrl: string): Promise<any> {
+  if (!jsonUrl) return null;
+  return fetchVerseJson(jsonUrl, 'force-cache');
+}
+
+async function loadChapterVersePayloads(
+  chapterId: string,
+  language: string,
+): Promise<ChapterVerseLoad> {
+  const { data: rows, error } = await supabase
+    .from('slokas')
+    .select('id, chapter_id, verse_number, verse_id, json_url, status')
+    .eq('chapter_id', chapterId)
+    .eq('status', 'Published')
+    .order('verse_number', { ascending: true });
+
+  if (error) {
+    console.error('Slokas fetch failed:', error.message);
+    return { verses: [], hasFailures: true };
   }
 
-  return response.json();
+  const orderedRows = rows ?? [];
+  const verseResults: Array<DynamicVerse | null> = new Array(orderedRows.length).fill(null);
+  let hasFailures = false;
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= orderedRows.length) return;
+
+      const row = orderedRows[index] as any;
+      const jsonUrl = normalizeString(row.json_url ?? row.jsonUrl ?? row.url ?? row.source_url ?? '');
+      if (!jsonUrl) continue;
+
+      try {
+        const payload = await fetchChapterVerseJson(jsonUrl);
+        if (!payload) continue;
+        verseResults[index] = parseVersePayload(
+          payload,
+          language,
+          normalizeString(row.verse_id ?? row.id, `${chapterId}.${row.verse_number ?? ''}`),
+        );
+      } catch (error) {
+        hasFailures = true;
+        console.error('Verse JSON fetch failed:', row.verse_id ?? row.id, error);
+      }
+    }
+  };
+
+  const workerCount = Math.min(MAX_CONCURRENT_VERSE_JSON_FETCHES, orderedRows.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  return {
+    verses: verseResults.filter((item): item is DynamicVerse => item !== null),
+    hasFailures,
+  };
 }
 
 export async function loadChapterVersesForLanguage(
@@ -289,43 +421,19 @@ export async function loadChapterVersesForLanguage(
   const cacheKey = `${scriptureId}:${chapterId}:${language}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey)!;
 
-  const { data: rows, error } = await supabase
-    .from('slokas')
-    .select('id, chapter_id, verse_number, verse_id, json_url, status')
-    .eq('chapter_id', chapterId)
-    .eq('status', 'Published')
-    .order('verse_number', { ascending: true });
-
-  if (error) {
-    console.error('Slokas fetch failed:', error.message);
-    return [];
+  let request = chapterVerseRequests.get(cacheKey);
+  if (!request) {
+    request = loadChapterVersePayloads(chapterId, language);
+    chapterVerseRequests.set(cacheKey, request);
   }
 
-  const verseResults = await Promise.all(
-    (rows ?? []).map(async (row: any) => {
-      const jsonUrl = normalizeString(
-        row.json_url ?? row.jsonUrl ?? row.url ?? row.source_url ?? '',
-      );
-
-      if (!jsonUrl) return null;
-
-      try {
-        const payload = await fetchVerseJson(jsonUrl);
-        if (!payload) return null;
-        return parseVersePayload(payload, language, normalizeString(row.verse_id ?? row.id, `${chapterId}.${row.verse_number ?? ''}`));
-      } catch (e) {
-        console.error('Verse JSON fetch failed:', row.verse_id ?? row.id, e);
-        return null;
-      }
-    })
-  );
-
-  const verses = verseResults
-    .filter((item): item is DynamicVerse => !!item)
-    .sort((a, b) => a.verseNumber - b.verseNumber);
-
-  cache.set(cacheKey, verses);
-  return verses;
+  try {
+    const result = await request;
+    if (!result.hasFailures) cache.set(cacheKey, result.verses);
+    return result.verses;
+  } finally {
+    if (chapterVerseRequests.get(cacheKey) === request) chapterVerseRequests.delete(cacheKey);
+  }
 }
 
 export function getLanguageLabel(languageCode: string): string {

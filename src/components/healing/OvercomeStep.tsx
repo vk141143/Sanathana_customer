@@ -39,7 +39,7 @@ export const OvercomeStep: React.FC<Props> = ({ emotion }) => {
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span
-                  className="text-[10px] font-bold rounded-full px-2 py-0.5 font-label-sm"
+                  className="text-[length:var(--font-meta)] font-bold rounded-full px-2 py-0.5 font-label-sm"
                   style={{ background: 'rgba(233,180,76,0.15)', color: '#E9B44C' }}
                 >
                   {idx + 1}

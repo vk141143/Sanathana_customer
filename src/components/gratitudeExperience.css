@@ -1,0 +1,1153 @@
+.gratitude-experience {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  overflow: hidden;
+  color: #f3e5c4;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(146, 67, 16, 0.28), transparent 58%),
+    #160902;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.gratitude-experience *,
+.gratitude-experience *::before,
+.gratitude-experience *::after {
+  box-sizing: border-box;
+}
+
+.gratitude-experience-inner {
+  width: min(100%, 560px);
+  height: 100%;
+  margin: 0 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 14px 22px calc(118px + env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(202, 158, 73, 0.35) transparent;
+}
+
+.gratitude-screen-content {
+  min-height: 100%;
+  animation: gratitude-screen-appear 260ms ease both;
+}
+
+.gratitude-topbar {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  min-height: 62px;
+  border-bottom: 1px solid rgba(201, 165, 94, 0.12);
+}
+
+.gratitude-topbar-spacer {
+  width: 42px;
+}
+
+.gratitude-topbar-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #f1d89e;
+  font-size: var(--font-body);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.gratitude-topbar-title small {
+  color: #a99878;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+  letter-spacing: 0.03em;
+}
+
+.gratitude-icon-button,
+.gratitude-calendar-nav {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(207, 165, 82, 0.26);
+  border-radius: 50%;
+  color: #d7bc83;
+  background: rgba(37, 28, 17, 0.75);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.gratitude-icon-button:hover,
+.gratitude-calendar-nav:hover {
+  transform: translateY(-1px);
+  border-color: rgba(229, 190, 105, 0.65);
+  background: rgba(66, 47, 23, 0.8);
+}
+
+.gratitude-home-hero {
+  position: relative;
+  width: calc(100% + 44px);
+  aspect-ratio: 1672 / 941;
+  margin: -14px -22px 11px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #351404;
+  text-align: center;
+}
+
+.gratitude-home-close {
+  position: absolute;
+  top: 11px;
+  right: 14px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-color: rgba(235, 190, 101, 0.56);
+  color: #f3d996;
+  background: rgba(30, 13, 3, 0.62);
+  backdrop-filter: blur(7px);
+}
+
+.gratitude-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+  opacity: 0.96;
+}
+
+.gratitude-home-hero::before,
+.gratitude-home-hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+}
+
+.gratitude-home-hero::before {
+  background: linear-gradient(180deg, rgba(20, 7, 0, 0.62), transparent 48%);
+}
+
+.gratitude-home-hero::after {
+  background: linear-gradient(0deg, #160902 0%, rgba(22, 9, 2, 0.18) 30%, transparent 58%);
+}
+
+.gratitude-hero-copy {
+  position: absolute;
+  top: 8%;
+  right: 12px;
+  left: 12px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-shadow: 0 2px 15px rgba(20, 7, 0, 0.88);
+}
+
+.gratitude-hero-copy h1 {
+  margin: 0;
+  color: #f9e3ac;
+  font-size: clamp(32px, 8vw, 42px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.gratitude-home-subtitle {
+  max-width: 320px;
+  margin: 6px auto 0;
+  color: #f1d9a1;
+  font-size: var(--font-body);
+  line-height: 1.35;
+}
+
+.gratitude-home-subtitle .cinematic-text-reveal {
+  text-shadow: 0 1px 9px rgba(20, 7, 0, 0.9);
+}
+
+.gratitude-prompt-copy {
+  display: block;
+}
+
+.gratitude-home-hero .nav-wizard {
+  overflow: visible;
+}
+
+.gratitude-home-hero .nav-wizard[data-active="true"] > span {
+  animation-duration: 150ms;
+  animation-delay: calc(300ms + var(--character) * 35ms);
+}
+
+.gratitude-eyebrow {
+  margin: 0;
+  color: #c99e52;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+}
+
+.gratitude-prompt-card {
+  padding: 14px 17px;
+  border: 1px solid rgba(201, 119, 26, 0.68);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(63, 31, 10, 0.96), rgba(34, 15, 5, 0.97));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.13);
+}
+
+.gratitude-prompt-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f2bd52;
+  font-size: var(--font-body);
+  letter-spacing: 0.04em;
+}
+
+.gratitude-prompt-card > p {
+  margin: 8px 0 10px;
+  color: #f0dfbd;
+  font-size: 18px;
+  line-height: 1.28;
+}
+
+.gratitude-private-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a7987a;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+}
+
+.gratitude-primary-button,
+.gratitude-secondary-button {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.gratitude-primary-button {
+  margin-top: 12px;
+  border: 1px solid #e1bc6c;
+  color: #211608;
+  background: linear-gradient(120deg, #e4c47d, #c99b4c);
+  box-shadow: 0 8px 20px rgba(182, 128, 45, 0.18);
+}
+
+.gratitude-primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 11px 24px rgba(182, 128, 45, 0.27);
+}
+
+.gratitude-primary-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.gratitude-secondary-button {
+  margin-top: 9px;
+  border: 1px solid rgba(206, 166, 86, 0.44);
+  color: #e3c782;
+  background: rgba(30, 24, 17, 0.76);
+}
+
+.gratitude-secondary-button:hover {
+  background: rgba(52, 39, 21, 0.9);
+}
+
+.gratitude-home-footnote {
+  margin: 10px 0 0;
+  color: #8e816b;
+  font-size: var(--font-meta);
+  text-align: center;
+}
+
+.gratitude-page-body {
+  padding-top: 25px;
+  padding-bottom: 10px;
+}
+
+.gratitude-section-intro {
+  margin: 0 2px 21px;
+}
+
+.gratitude-section-intro h1,
+.gratitude-insight-content h1 {
+  margin: 8px 0 6px;
+  color: #f1dcad;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.gratitude-section-intro p,
+.gratitude-insight-description {
+  margin: 0;
+  color: #ad9f82;
+  font-size: var(--font-reading);
+  line-height: 1.5;
+}
+
+.gratitude-question-list {
+  display: grid;
+  gap: 11px;
+}
+
+.gratitude-question-card {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr) 20px;
+  min-height: 82px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 15px;
+  border: 1px solid rgba(192, 151, 77, 0.28);
+  border-radius: 16px;
+  color: #eddcb9;
+  background: linear-gradient(115deg, rgba(44, 34, 21, 0.91), rgba(27, 22, 16, 0.94));
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.gratitude-question-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(221, 184, 104, 0.6);
+  background: rgba(55, 41, 22, 0.94);
+}
+
+.gratitude-question-number {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: #f0b52f;
+  background: radial-gradient(circle, rgba(174, 87, 10, 0.26), transparent 72%);
+}
+
+.gratitude-question-text {
+  font-size: 18px;
+  line-height: 1.32;
+}
+
+.gratitude-question-text strong {
+  color: #eab342;
+}
+
+.gratitude-question-arrow {
+  color: #a88b53;
+}
+
+.gratitude-question-check {
+  color: #d8b566;
+}
+
+.gratitude-writing-body {
+  padding-top: 17px;
+}
+
+.gratitude-writing-progress.gratitude-blur-reveal {
+  animation-duration: 500ms;
+}
+
+.gratitude-writing-progress {
+  display: flex;
+  gap: 7px;
+  margin: 0 0 13px;
+}
+
+.gratitude-writing-progress span {
+  flex: 1;
+  height: 3px;
+  border-radius: 4px;
+  background: rgba(187, 157, 99, 0.2);
+}
+
+.gratitude-writing-progress span.is-active {
+  background: linear-gradient(90deg, #b8883f, #edcf87);
+  box-shadow: 0 0 10px rgba(219, 178, 94, 0.23);
+}
+
+.gratitude-writing-prompt {
+  display: grid;
+  grid-template-columns: 31px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin: 13px 0 12px;
+  color: #f1b833;
+}
+
+.gratitude-writing-question {
+  margin: 0;
+  color: #f1dfba;
+  font-size: clamp(20px, 5.2vw, 25px);
+  font-weight: 500;
+  line-height: 1.28;
+}
+
+.gratitude-writing-guidance {
+  margin: 0 0 12px 41px;
+  color: #aa9b7e;
+  font-size: var(--font-secondary);
+}
+
+.gratitude-answer-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #d5b66e;
+  font-size: var(--font-body);
+}
+
+.gratitude-answer-input {
+  display: block;
+  width: 100%;
+  min-height: 145px;
+  resize: vertical;
+  padding: 13px 14px;
+  border: 1px solid rgba(196, 103, 23, 0.62);
+  border-radius: 14px;
+  outline: none;
+  color: #f2e3c2;
+  background: linear-gradient(145deg, rgba(45, 22, 8, 0.97), rgba(27, 12, 4, 0.99));
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 19px;
+  line-height: 1.5;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.gratitude-answer-input::placeholder {
+  color: #ab8f6e;
+}
+
+.gratitude-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.gratitude-answer-input:focus {
+  border-color: #d7b86f;
+  box-shadow: 0 0 0 3px rgba(215, 184, 111, 0.12);
+}
+
+.gratitude-answer-meta {
+  display: flex;
+  min-height: 25px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  color: #8f826b;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+}
+
+.gratitude-inline-error {
+  margin: 0;
+  color: #e69b80;
+  font-size: var(--font-meta);
+}
+
+.gratitude-writing-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.gratitude-writing-actions .gratitude-primary-button {
+  margin-top: 0;
+}
+
+.gratitude-writing-actions .gratitude-secondary-button {
+  width: auto;
+  min-width: 112px;
+  margin-top: 0;
+  padding: 0 15px;
+}
+
+.gratitude-writing-actions .gratitude-primary-button:only-child {
+  grid-column: 1 / -1;
+}
+
+.gratitude-completed-body {
+  display: flex;
+  min-height: min(660px, calc(100dvh - 145px));
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 20px;
+  text-align: center;
+}
+
+.gratitude-completed-body > * {
+  position: relative;
+  z-index: 1;
+}
+
+.gratitude-completion-mark {
+  position: relative;
+  display: grid;
+  width: 158px;
+  height: 158px;
+  margin-bottom: 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 168, 48, 0.1), transparent 68%);
+  transition: filter 450ms ease, transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.gratitude-completion-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gratitude-completion-ring-track,
+.gratitude-completion-ring-progress {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.gratitude-completion-ring-track {
+  stroke: rgba(227, 188, 106, 0.22);
+}
+
+.gratitude-completion-ring-progress {
+  stroke: #e6b64e;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(238, 174, 47, 0.68));
+  transform-origin: 50% 50%;
+}
+
+.gratitude-completion-mark.is-loading .gratitude-completion-ring-progress {
+  stroke-dasharray: 84 224;
+  transform: rotate(-90deg);
+  animation: gratitude-ring-travel 1050ms linear infinite;
+}
+
+.gratitude-completion-mark.is-circle-complete .gratitude-completion-ring-progress {
+  stroke-dasharray: 308;
+  stroke-dashoffset: 308;
+  transform: rotate(-90deg);
+  animation: gratitude-circle-complete 600ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.gratitude-completion-mark.is-tick .gratitude-completion-ring-progress,
+.gratitude-completion-mark.is-complete .gratitude-completion-ring-progress {
+  stroke-dasharray: 308;
+  stroke-dashoffset: 0;
+  transform: rotate(-90deg);
+}
+
+.gratitude-completion-tick {
+  position: relative;
+  z-index: 1;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(244, 189, 68, 0.7));
+}
+
+.gratitude-completion-tick path {
+  fill: none;
+  stroke: #f1c95d;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 52;
+  stroke-dashoffset: 52;
+}
+
+.gratitude-completion-mark.is-tick .gratitude-completion-tick path {
+  animation: gratitude-tick-draw 600ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+.gratitude-completion-mark.is-complete {
+  transform: scale(1.025);
+  filter: drop-shadow(0 0 24px rgba(229, 145, 18, 0.46));
+}
+
+.gratitude-completion-mark.is-complete .gratitude-completion-tick path {
+  stroke-dashoffset: 0;
+}
+
+.gratitude-completed-body > .gratitude-blur-reveal {
+  animation-duration: 680ms;
+}
+
+.gratitude-completed-body h1 {
+  max-width: 340px;
+  margin: 10px 0;
+  color: #f0d9a5;
+  font-size: 34px;
+  font-weight: 500;
+}
+
+.gratitude-completed-copy {
+  max-width: 345px;
+  margin: 0 0 11px;
+  color: #b5a586;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.gratitude-text-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 8px auto 0;
+  border: 0;
+  color: #c6a45f;
+  background: transparent;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-caption);
+  cursor: pointer;
+}
+
+.gratitude-reflection-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 19px;
+}
+
+.gratitude-reflection-card {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(194, 154, 80, 0.28);
+  border-radius: 15px;
+  background: rgba(39, 30, 19, 0.8);
+}
+
+.gratitude-reflection-icon,
+.gratitude-theme-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(202, 160, 82, 0.32);
+  border-radius: 50%;
+  color: #d5b369;
+  background: rgba(53, 39, 21, 0.8);
+}
+
+.gratitude-reflection-content h3 {
+  margin: 0 0 8px;
+  color: #d8bb7e;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.gratitude-reflection-content p {
+  margin: 0;
+  color: #e6d9bd;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.gratitude-calendar {
+  padding: 16px 14px 13px;
+  border: 1px solid rgba(198, 157, 78, 0.3);
+  border-radius: 17px;
+  background: rgba(37, 29, 19, 0.78);
+}
+
+.gratitude-calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+
+.gratitude-calendar-heading h2 {
+  margin: 0;
+  color: #ecd9ae;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.gratitude-calendar-nav {
+  width: 32px;
+  height: 32px;
+}
+
+.gratitude-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.gratitude-calendar-weekdays {
+  margin-bottom: 4px;
+  color: #97876a;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+  text-align: center;
+}
+
+.gratitude-calendar-weekdays span {
+  display: grid;
+  height: 26px;
+  place-items: center;
+}
+
+.gratitude-calendar-empty,
+.gratitude-calendar-day {
+  aspect-ratio: 1;
+}
+
+.gratitude-calendar-day {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #c9b895;
+  background: transparent;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-caption);
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.gratitude-calendar-day:hover {
+  border-color: rgba(217, 180, 103, 0.35);
+}
+
+.gratitude-calendar-day.has-entry {
+  color: #241a0b;
+  background: #d2ae64;
+}
+
+.gratitude-calendar-day.is-today {
+  border-color: #e0c47e;
+}
+
+.gratitude-calendar-day.is-selected {
+  box-shadow: 0 0 0 2px #f0dca6;
+}
+
+.gratitude-calendar-day i {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #7e5724;
+}
+
+.gratitude-calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 13px 0 0 3px;
+  color: #a99979;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+}
+
+.gratitude-calendar-legend span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d2ae64;
+}
+
+.gratitude-selected-date {
+  margin: 13px 3px 4px;
+  color: #b6a583;
+  font-size: var(--font-body);
+}
+
+.gratitude-selected-date p {
+  margin: 0 0 5px;
+}
+
+.gratitude-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  color: #ddbd77;
+  background: transparent;
+  font-size: var(--font-body);
+  cursor: pointer;
+}
+
+.gratitude-empty-note {
+  margin: 17px 0 0;
+  color: #a5977c;
+  font-size: var(--font-body);
+  text-align: center;
+}
+
+.gratitude-insights-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  margin: 0 0 13px;
+  overflow: hidden;
+  border: 1px solid rgba(200, 159, 83, 0.25);
+  border-radius: 17px;
+  background: #21180f;
+}
+
+.gratitude-insights-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.9;
+}
+
+.gratitude-insights-card {
+  padding: 15px;
+  border: 1px solid rgba(200, 159, 83, 0.3);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(47, 34, 20, 0.93), rgba(28, 20, 12, 0.96));
+  box-shadow: 0 15px 32px rgba(0, 0, 0, 0.15);
+}
+
+.gratitude-insights-story-caption {
+  margin: 1px 0 14px;
+  color: #efdaaa;
+  font-size: 18px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.gratitude-insight-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 17px 0 21px;
+  padding: 4px;
+  border: 1px solid rgba(195, 153, 77, 0.24);
+  border-radius: 999px;
+  background: rgba(33, 25, 16, 0.78);
+}
+
+.gratitude-insight-tabs button {
+  min-height: 35px;
+  border: 0;
+  border-radius: 999px;
+  color: #a99a7c;
+  background: transparent;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+  cursor: pointer;
+}
+
+.gratitude-insight-tabs button.is-active {
+  color: #251b0c;
+  background: linear-gradient(115deg, #e2c47f, #c39448);
+}
+
+.gratitude-insight-content h1 {
+  margin-top: 0;
+  font-size: 27px;
+}
+
+.gratitude-insight-description {
+  margin-bottom: 17px;
+  font-size: var(--font-body);
+}
+
+.gratitude-metrics {
+  display: grid;
+  gap: 17px;
+  margin: 19px 0 17px;
+}
+
+.gratitude-progress-metric {
+  min-width: 0;
+}
+
+.gratitude-progress-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+  color: #e2d2b1;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-caption);
+}
+
+.gratitude-progress-label strong {
+  color: #e8c773;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.gratitude-progress-track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(211, 182, 123, 0.17);
+}
+
+.gratitude-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a96721, #eacb7e);
+  box-shadow: 0 0 12px rgba(226, 182, 89, 0.36);
+  transition: width 80ms linear;
+}
+
+.gratitude-progress-metric > small {
+  display: block;
+  margin-top: 6px;
+  color: #a99a7c;
+  font-family: Inter, Arial, sans-serif;
+  font-size: var(--font-meta);
+}
+
+.gratitude-insight-empty {
+  display: flex;
+  min-height: 118px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 15px;
+  border: 1px dashed rgba(198, 157, 78, 0.35);
+  border-radius: 14px;
+  color: #c9a85d;
+  text-align: center;
+}
+
+.gratitude-insight-empty p {
+  max-width: 290px;
+  margin: 0;
+  color: #aa9b7d;
+  font-size: var(--font-body);
+  line-height: 1.45;
+}
+
+.gratitude-insight-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: #b9a985;
+  font-size: var(--font-body);
+  line-height: 1.5;
+}
+
+.gratitude-insight-summary svg {
+  flex: 0 0 auto;
+  color: #cfb06c;
+}
+
+.gratitude-insight-summary span {
+  display: block;
+}
+
+.gratitude-entry-list,
+.gratitude-theme-list {
+  display: grid;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.gratitude-entry-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 9px;
+  min-height: 55px;
+  padding: 10px 12px;
+  border: 1px solid rgba(192, 151, 78, 0.25);
+  border-radius: 13px;
+  color: #cbb98f;
+  background: rgba(39, 30, 19, 0.8);
+  text-align: left;
+  cursor: pointer;
+}
+
+.gratitude-entry-date {
+  color: #d4b36e;
+  font-size: var(--font-secondary);
+}
+
+.gratitude-entry-preview {
+  overflow: hidden;
+  color: #d4c6a8;
+  font-size: var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gratitude-entry-row > svg {
+  color: #a88b53;
+}
+
+.gratitude-theme-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid rgba(192, 151, 78, 0.25);
+  border-radius: 14px;
+  background: rgba(39, 30, 19, 0.8);
+}
+
+.gratitude-theme-card h2 {
+  margin: 0 0 2px;
+  color: #e2c987;
+  font-size: var(--font-reading);
+  font-weight: 500;
+}
+
+.gratitude-theme-card p {
+  margin: 0;
+  color: #a99a7c;
+  font-size: var(--font-caption);
+}
+
+.gratitude-theme-card > strong {
+  color: #d9b96f;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+@keyframes gratitude-screen-appear {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gratitude-blur-reveal {
+  from { opacity: 0; filter: blur(8px); transform: translateY(11px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+@keyframes gratitude-art-reveal {
+  from { opacity: 0; filter: blur(10px); transform: scale(1.035); }
+  to { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+@keyframes gratitude-split-piece {
+  from { opacity: 0; filter: blur(7px); transform: translateY(8px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+@keyframes gratitude-ring-travel {
+  to { transform: rotate(270deg); }
+}
+
+@keyframes gratitude-circle-complete {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes gratitude-tick-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.gratitude-blur-reveal {
+  animation: gratitude-blur-reveal 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.gratitude-art-reveal {
+  animation: gratitude-art-reveal 1050ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.gratitude-split-visual {
+  display: inline;
+}
+
+.gratitude-split-line .gratitude-split-piece {
+  display: block;
+}
+
+.gratitude-split-piece {
+  display: inline-block;
+  animation: gratitude-split-piece 430ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@media (max-width: 380px) {
+  .gratitude-experience-inner {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .gratitude-question-card {
+    grid-template-columns: 36px minmax(0, 1fr) 18px;
+    gap: 9px;
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .gratitude-question-number {
+    width: 34px;
+    height: 34px;
+  }
+
+  .gratitude-question-text {
+    font-size: 17px;
+  }
+
+  .gratitude-calendar {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .gratitude-writing-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .gratitude-writing-actions .gratitude-secondary-button {
+    width: 100%;
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gratitude-experience *,
+  .gratitude-experience *::before,
+  .gratitude-experience *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .gratitude-completion-mark.is-loading .gratitude-completion-ring-progress {
+    animation: none;
+  }
+}

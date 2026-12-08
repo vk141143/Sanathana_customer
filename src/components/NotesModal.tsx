@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Verse } from '../types';
+import { useAndroidBackHandler } from '../lib/androidBack';
 
 interface NotesModalProps {
   isOpen: boolean;
@@ -23,6 +24,11 @@ export const NotesModal: React.FC<NotesModalProps> = ({
   const [activeTab, setActiveTab] = useState<'bookmarks' | 'reflections'>('bookmarks');
   const [editingVerseId, setEditingVerseId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState('');
+  useAndroidBackHandler(() => {
+    if (!isOpen) return false;
+    onClose();
+    return true;
+  }, isOpen, 900);
 
   if (!isOpen) return null;
 
@@ -30,7 +36,7 @@ export const NotesModal: React.FC<NotesModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[90] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="glass-panel w-full max-w-md p-6 max-h-[85vh] overflow-y-auto relative flex flex-col">
+      <div className="tablet-dialog glass-panel w-full max-w-md p-6 max-h-[85vh] overflow-y-auto relative flex flex-col">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-cinzel text-xl text-[#f2c377] font-bold">
             Sanctuary Notes & Saved Shlokas

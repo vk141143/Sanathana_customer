@@ -101,6 +101,7 @@ function makeDependencies(overrides: Partial<SarvamTtsDependencies> = {}) {
     set: async (key, audio) => { cache.set(key, audio); },
   };
   const dependencies: SarvamTtsDependencies = {
+    enabled: true,
     verifyIdToken: async token => token === 'valid-token' ? 'user-1' : Promise.reject(new Error('invalid')),
     getPublishedSloka: async id => id === 'sloka-1' ? { jsonUrl: 'https://content.example/sloka.json' } : null,
     fetchSlokaJson: async () => ({

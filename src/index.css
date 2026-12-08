@@ -1,6 +1,29 @@
 @import "./components/bottom-nav.css";
 @import "./components/SacredScroll.css";
 @import "tailwindcss";
+@import "./tablet.css";
+
+/* Shared mobile typography; rem tokens respect the user's default text size. */
+:root {
+  --font-meta: .8125rem;
+  --font-caption: .875rem;
+  --font-secondary: .9375rem;
+  --font-body: 1rem;
+  --font-reading: 1.0625rem;
+}
+
+@theme {
+  --text-xs: .875rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.4;
+}
 
 @layer base {
   :root {
@@ -20,11 +43,18 @@
   }
 
   body {
+    font-size: var(--font-reading);
+    line-height: 1.6;
     background-color: #0A0A0A;
     color: #e5e2e1;
     font-family: 'Inter', sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(input, textarea, select) {
+    font-size: var(--font-body);
+    line-height: 1.5;
   }
 }
 
@@ -72,8 +102,8 @@
 
 .font-label-sm {
   font-family: 'Inter', sans-serif;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--font-caption);
+  line-height: 1.5;
   letter-spacing: 0.08em;
   font-weight: 600;
 }
@@ -87,7 +117,7 @@
 
 .font-body-md {
   font-family: 'Inter', sans-serif;
-  font-size: 16px;
+  font-size: var(--font-reading);
   line-height: 24px;
   font-weight: 400;
 }
@@ -393,15 +423,15 @@
 }
 
 .home-view[data-home-reveal="revealing"] .home-reveal-subtitle {
-  animation: home-reveal-fade-up 0.5s ease-out 1s both;
+  animation: home-reveal-fade-up 0.5s ease-out 0.22s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-reveal-bell {
-  animation: home-reveal-fade-up 0.6s ease-out 1.2s both;
+  animation: home-reveal-fade-up 0.6s ease-out 0.28s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-reveal {
-  animation: home-verse-unfold 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) 1.48s both;
+  animation: home-verse-unfold 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
 }
 
 .home-verse-reveal::before {
@@ -416,7 +446,7 @@
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-reveal::before {
-  animation: home-verse-border 1s ease-out 1.48s both;
+  animation: home-verse-border 1s ease-out 0.12s both;
 }
 
 .home-verse-accent {
@@ -425,41 +455,37 @@
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-accent {
-  animation: home-verse-accent 0.75s ease-out 1.8s both;
+  animation: home-verse-accent 0.75s ease-out 0.18s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-label {
-  animation: home-reveal-fade 0.45s ease-out 1.7s both;
+  animation: home-reveal-fade 0.45s ease-out 0.15s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-content {
   opacity: 0;
   transform: translateY(7px);
-  animation: home-reveal-fade-up 0.65s ease-out 2s both;
+  animation: home-reveal-fade-up 0.65s ease-out 0.2s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-verse-bookmark {
-  animation: home-reveal-fade 0.5s ease-out 2.55s both;
+  animation: home-reveal-fade 0.5s ease-out 0.28s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-reveal-sadhana {
-  animation: home-reveal-fade-up 0.75s ease-out 2.7s both;
+  animation: home-reveal-fade-up 0.75s ease-out 0.25s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-sadhana-reveal {
-  animation: home-reveal-fade-up 0.75s ease-out 2.85s both;
+  animation: home-reveal-fade-up 0.75s ease-out 0.3s both;
 }
 
 .home-view[data-home-reveal="revealing"] .home-continue-reading {
-  animation-delay: 3s;
+  animation-delay: 0.35s;
 }
 
 .home-view[data-home-reveal="revealing"] .home-discover {
-  animation-delay: 3.15s;
-}
-
-.home-view[data-home-reveal="revealing"] .home-daily-streak {
-  animation-delay: 3.3s;
+  animation-delay: 0.4s;
 }
 
 .home-view[data-home-reveal="revealing"] .home-content-reveal {
@@ -476,7 +502,7 @@
 }
 
 nav[data-home-reveal="revealing"] {
-  animation: home-nav-reveal 0.7s ease-out 3.35s both;
+  animation: home-nav-reveal 0.7s ease-out 0.35s both;
 }
 
 nav[data-home-reveal="pending"] {
@@ -636,7 +662,7 @@ nav[data-home-reveal="settled"] {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-art, .skeleton-avatar, .skeleton-lines > div { animation: none; }
 }
-/* Keep the Krishna sequence free of headings and controls until its reveal. */
+/* Keep controls hidden only for any explicit pending state. */
 .home-view[data-home-reveal="pending"] .home-reveal-header,
 .home-view[data-home-reveal="pending"] .home-reveal-logo,
 .home-view[data-home-reveal="pending"] .home-reveal-title,
@@ -648,8 +674,7 @@ nav[data-home-reveal="settled"] {
 .content-skeleton-albums .skeleton-art { width: 100%; height: auto; aspect-ratio: 1; }
 
 /* The completed cinematic must not leave visible controls non-interactive. */
-.home-view[data-home-reveal="revealing"] .home-reveal-hidden { pointer-events: auto; animation-delay: 0s; }
+.home-view[data-home-reveal="revealing"] .home-reveal-hidden { pointer-events: auto; }
 .home-view[data-home-reveal="revealing"] .home-verse-content { animation-delay: .15s; }
 .home-view[data-home-reveal="revealing"] .home-verse-label,
-.home-view[data-home-reveal="revealing"] .home-verse-bookmark { animation-delay: .1s; }
-nav[data-home-reveal="revealing"] { animation-delay: 0s; }
+.home-view[data-home-reveal="revealing"] .home-verse-bookmark { animation-delay: .15s; }

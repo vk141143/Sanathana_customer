@@ -170,12 +170,12 @@ test('actual auth.ts entry point: OTP -> completion -> restart -> password login
     f.state.session = true;
     assert.equal((await auth.login('new@example.com', password)).id, completed.id);
     assert.deepEqual(f.state.profile, saved);
-    f.client.auth.signInWithPassword = async () => ({ data: { user: null, session: null }, error: { message: 'Invalid credentials' } } as any);
+    f.client.auth.signInWithPassword = async () => ({ data: { user: null, session: null }, error: { code: 'invalid_credentials', message: 'Invalid credentials' } } as any);
     f.state.profile = row({ id: 'legacy-public-uuid', email: 'legacy@example.com', firebase_uid: 'legacy-firebase-id' });
-    const legacy = await auth.login('legacy@example.com', password);
-    assert.equal(legacy.id, 'legacy-firebase-id');
+    const queriesBeforeLegacyLogin = f.state.queries.length;
+    await assert.rejects(auth.login('legacy@example.com', password), /Invalid email or password/);
     assert.equal(f.state.profile.id, 'legacy-public-uuid');
-    assert.ok(f.state.queries.at(-1).filters.some(([k, v]: any[]) => k === 'firebase_uid' && v === 'legacy-firebase-id'));
+    assert.equal(f.state.queries.length, queriesBeforeLegacyLogin, 'legacy Firebase identity is not used as a login fallback');
     for (const code of ['otp_expired', 'validation_failed']) {
       f.state.otpError = { code, message: 'Invalid OTP' };
       await assert.rejects(auth.verifyRegisterOtp('new@example.com', '12345678'), /invalid or expired/);

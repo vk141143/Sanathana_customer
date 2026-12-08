@@ -1,12 +1,15 @@
 import { GlobalAudioPlayer } from './components/audio/GlobalAudioPlayer';
 import { festivalLocation, festivalDetailHash } from './lib/festivalNavigation';
-import { useState, useEffect, useCallback, useReducer, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useReducer, useRef, lazy, Suspense } from 'react';
 import { logout, getSessionUser } from './lib/auth';
+import { deleteCurrentAccount } from './services/accountDeletion';
+import { phase2Features } from './lib/phase2Features';
 import { NavTab, UserProfile, SadhanaTask } from './types';
 import { TEMPLES_DATA, SPIRITUAL_EVENTS, EMOTION_HEALING_CATEGORIES } from './data/temples';
 import { DEFAULT_SADHANA_TASKS } from './data/sadhana';
 
 import { SplashModal } from './components/SplashModal';
+import { ExitConfirmationDialog } from './components/ExitConfirmationDialog';
 import { AuthenticationJourney } from './components/journey/AuthenticationJourney';
 import { clearJourney, readJourney } from './lib/authJourneyState';
 import type { JourneyMode } from './lib/introSequence';
@@ -16,7 +19,6 @@ import { ContentSkeleton } from './components/ContentSkeleton';
 import { PageContentBoundary } from './components/PageContentBoundary';
 import { prefersReducedMotion } from './components/HomeHeroSequence';
 import { homeHeroSessionReducer, INITIAL_HOME_HERO_SESSION } from './lib/homeHeroSession';
-const ScriptureReader = lazy(() => import('./components/ScriptureReader').then(m => ({ default: m.ScriptureReader })));
 const SadhanaTracker = lazy(() => import('./components/SadhanaTracker').then(m => ({ default: m.SadhanaTracker })));
 const DevotionalAudioView = lazy(() => import('./components/audio/DevotionalAudioView').then(m => ({ default: m.DevotionalAudioView })));
 const PravachanaluView = lazy(() => import('./components/PravachanaluView').then(m => ({ default: m.PravachanaluView })));
@@ -30,11 +32,21 @@ const NotificationsView = lazy(() => import('./components/NotificationsView').th
 const FestivalsListView = lazy(() => import('./components/FestivalsListView').then(m => ({ default: m.FestivalsListView })));
 const FestivalDetailView = lazy(() => import('./components/FestivalDetailView').then(m => ({ default: m.FestivalDetailView })));
 
-const GratitudeModal = lazy(() => import('./components/GratitudeModal').then(m => ({ default: m.GratitudeModal })));
+const GratitudeExperience = lazy(() => import('./components/GratitudeExperience').then(m => ({ default: m.GratitudeExperience })));
 const JapaCounterModal = lazy(() => import('./components/JapaCounterModal').then(m => ({ default: m.JapaCounterModal })));
+const ChantHomeSection = lazy(() => import('./components/chant/ChantHomeSection').then(m => ({ default: m.ChantHomeSection })));
 const AddTaskModal = lazy(() => import('./components/AddTaskModal').then(m => ({ default: m.AddTaskModal })));
 import { fetchActiveSadhanaPractices } from './services/sadhana/practiceCatalog';
 import { practiceSessionStore, restorePracticeProgress } from './services/sadhana/practiceSessions';
+import { setupPushNotifications } from './services/pushNotifications';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import {
+  dispatchAndroidBack,
+  registerAndroidBackHandler,
+  resolveAppBackAction,
+  shouldInstallAndroidBackListener,
+} from './lib/androidBack';
 
 import { readRegistrationDraft } from './lib/registrationDraft';
 import { GITA_VERSES } from './data/scriptures';
@@ -66,14 +78,15 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<NavTab>(() => {
     const tab = festivalLocation(window.location.hash).tab;
     const VALID_TABS = ['home','music','library','pravachanalu','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'];
-    if (VALID_TABS.includes(tab)) return tab as NavTab;
+    if (VALID_TABS.includes(tab) && (tab !== 'achievements' || phase2Features.achievements)) return tab as NavTab;
     try {
       const saved = localStorage.getItem('sanatana_user');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.isLoggedIn) {
           const last = localStorage.getItem('harved_last_tab');
-          if (last && VALID_TABS.includes(last) && last !== 'auth') return last as NavTab;
+          if (last && VALID_TABS.includes(last) && last !== 'auth'
+            && (last !== 'achievements' || phase2Features.achievements)) return last as NavTab;
         }
       }
     } catch {}
@@ -86,7 +99,9 @@ export default function App() {
       const tab = location.tab || window.history.state?.tab;
       setSelectedFestivalId(location.festivalId);
       setSelectedOccurrenceId(location.occurrenceId);
-      if (['home','music','library','pravachanalu','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'].includes(tab)) setCurrentTab(tab);
+      if (['home','music','library','pravachanalu','explore','sadhana','profile','meditation','achievements','auth','notifications','festivals'].includes(tab)) {
+        setCurrentTab(tab === 'achievements' && !phase2Features.achievements ? 'home' : tab);
+      }
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
@@ -96,6 +111,9 @@ export default function App() {
     INITIAL_HOME_HERO_SESSION,
   );
   const [showTempleMap, setShowTempleMap] = useState<boolean>(false);
+  const [showExitConfirmation, setShowExitConfirmation] = useState(false);
+  const androidBackHandler = useRef<() => boolean>(() => false);
+  const appOverlayBackHandler = useRef<() => boolean>(() => false);
 
   // Persistent User Profile State
   const [user, setUser] = useState<UserProfile>(() => {
@@ -162,7 +180,11 @@ export default function App() {
 
   // Modals state
   const [isGratitudeOpen, setIsGratitudeOpen] = useState(false);
+  const [gratitudeDraftDirty, setGratitudeDraftDirty] = useState(false);
   const [isChantingOpen, setIsChantingOpen] = useState(false);
+  const [isChantingExperienceOpen, setIsChantingExperienceOpen] = useState(false);
+  const [isChantingDetailScreen, setIsChantingDetailScreen] = useState(false);
+  const [isLibraryReaderScreen, setIsLibraryReaderScreen] = useState(false);
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
 
   // Sync state to local storage
@@ -177,9 +199,23 @@ export default function App() {
   const [musicVisited, setMusicVisited] = useState(currentTab === 'music');
   useEffect(() => { if (currentTab === 'music') setMusicVisited(true); }, [currentTab]);
 
+  const requestGratitudeClose = useCallback(() => {
+    if (gratitudeDraftDirty && !window.confirm('Discard your unsaved gratitude reflection?')) return false;
+    setIsGratitudeOpen(false);
+    setGratitudeDraftDirty(false);
+    return true;
+  }, [gratitudeDraftDirty]);
+
+  const openGratitude = () => {
+    setGratitudeDraftDirty(false);
+    setIsGratitudeOpen(true);
+  };
+
   const handleTabChange = (tab: NavTab) => {
+    if (tab === 'achievements' && !phase2Features.achievements) return;
+    if (isChantingExperienceOpen && tab !== currentTab) setIsChantingExperienceOpen(false);
     if (tab !== currentTab || window.history.state?.sadhanaPractice || window.history.state?.sadhanaView) {
-      window.history.pushState({ tab }, '', `#${tab}`);
+      window.history.pushState({ tab, previousTab: currentTab }, '', `#${tab}`);
       window.dispatchEvent(new PopStateEvent('popstate'));
       window.scrollTo(0, 0);
     }
@@ -190,6 +226,103 @@ export default function App() {
     }
     setCurrentTab(tab);
   };
+
+  const handleBottomNavChange = (tab: NavTab) => {
+    if (isGratitudeOpen && !requestGratitudeClose()) return;
+    handleTabChange(tab);
+  };
+
+  const handleTabChangeRef = useRef(handleTabChange);
+  handleTabChangeRef.current = handleTabChange;
+
+  appOverlayBackHandler.current = () => {
+    if (showExitConfirmation) {
+      setShowExitConfirmation(false);
+      return true;
+    }
+    if (isAddTaskOpen) {
+      setIsAddTaskOpen(false);
+      return true;
+    }
+    if (isChantingExperienceOpen) {
+      setIsChantingExperienceOpen(false);
+      return true;
+    }
+    if (isChantingOpen) {
+      setIsChantingOpen(false);
+      return true;
+    }
+    if (isGratitudeOpen) {
+      requestGratitudeClose();
+      return true;
+    }
+    return false;
+  };
+  useEffect(() => registerAndroidBackHandler(() => appOverlayBackHandler.current(), 1100), []);
+
+  androidBackHandler.current = () => {
+    const historyState = window.history.state;
+    const action = resolveAppBackAction({
+      exitConfirmationOpen: showExitConfirmation,
+      appOverlayOpen: isAddTaskOpen || isChantingOpen || isChantingExperienceOpen || isGratitudeOpen,
+      authenticationOpen: showTempleJourney,
+      splashOpen: showSplash,
+      templeMapOpen: showTempleMap,
+      currentTab,
+      previousTab: typeof historyState?.previousTab === 'string' ? historyState.previousTab : null,
+      festivalDetailOpen: Boolean(selectedFestivalId),
+      loggedIn: user.isLoggedIn,
+      historyState,
+    });
+    if (action === 'dismiss-exit-confirmation') setShowExitConfirmation(false);
+    else if (action === 'close-overlay') {
+      if (isAddTaskOpen) setIsAddTaskOpen(false);
+      else if (isChantingExperienceOpen) setIsChantingExperienceOpen(false);
+      else if (isChantingOpen) setIsChantingOpen(false);
+      else requestGratitudeClose();
+    } else if (action === 'close-temple-map') setShowTempleMap(false);
+    else if (action === 'navigate-nested-back' || action === 'return-to-previous-tab') window.history.back();
+    else if (action === 'return-to-festival-list') {
+      window.history.replaceState({ tab: 'festivals' }, '', '#festivals');
+      setSelectedFestivalId(null);
+      setSelectedOccurrenceId(null);
+    } else if (action === 'return-home') handleTabChangeRef.current('home');
+    else if (action === 'confirm-exit') setShowExitConfirmation(true);
+    else return true;
+    return true;
+  };
+
+  useEffect(() => {
+    if (!shouldInstallAndroidBackListener(Capacitor.getPlatform())) return;
+    let disposed = false;
+    let removeListener: (() => void) | undefined;
+    const listener = CapacitorApp.addListener('backButton', () => {
+      if (!dispatchAndroidBack()) androidBackHandler.current();
+    });
+    void listener.then(handle => {
+      if (disposed) void handle.remove();
+      else removeListener = () => { void handle.remove(); };
+    }).catch(error => console.error('[navigation] Android back listener could not be registered:', error));
+    return () => {
+      disposed = true;
+      removeListener?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let removeListeners: (() => void) | null = null;
+    void setupPushNotifications(destination => handleTabChangeRef.current(destination))
+      .then(remove => {
+        if (active) removeListeners = remove;
+        else remove();
+      })
+      .catch(error => console.error('[push] Notifications could not be initialized:', error));
+    return () => {
+      active = false;
+      removeListeners?.();
+    };
+  }, [user.isLoggedIn]);
 
   const handleHomeAnimationStarted = useCallback(() => {
     dispatchHomeHeroSession({ type: 'animation-started' });
@@ -244,34 +377,6 @@ export default function App() {
     })();
   };
 
-  const handleSaveGratitude = (blessingText: string) => {
-    setUser(prev => ({
-      ...prev,
-      gratitudeLogs: [
-        ...prev.gratitudeLogs,
-        { date: new Date().toLocaleDateString(), blessing: blessingText },
-      ],
-    }));
-    // Mark gratitude task as completed
-    setSadhanaTasks(prev =>
-      prev.map(t => (t.type === 'gratitude' ? { ...t, completed: true } : t))
-    );
-    return (async () => {
-      const practices = await fetchActiveSadhanaPractices();
-      const practice = practices.find(item => item.category === 'gratitude');
-      if (!practice) throw new Error('Gratitude practice is unavailable.');
-      const session = await practiceSessionStore.loadOrStart(practice);
-      const restored = restorePracticeProgress(session);
-      await practiceSessionStore.save(practice, session, {
-        ...restored,
-        submittedEntries: restored.submittedEntries + 1,
-        reflectionEntries: [...restored.reflectionEntries, blessingText].slice(-100),
-        manuallyCompleted: true,
-      }, 'completed');
-      window.dispatchEvent(new Event('sadhana-progress'));
-    })();
-  };
-
   const handleCompleteChanting = (count: number) => {
     setUser(prev => ({ ...prev, chantCount: prev.chantCount + count }));
     if (count > 0) {
@@ -279,6 +384,14 @@ export default function App() {
         prev.map(t => (t.type === 'chanting' ? { ...t, completed: true } : t))
       );
     }
+  };
+
+  const openChantingExperience = () => {
+    window.history.pushState(
+      { ...window.history.state, chantingExperience: true, chantingScreen: 'home' },
+      '',
+    );
+    setIsChantingExperienceOpen(true);
   };
 
   const handleAddCustomTask = (newTask: SadhanaTask) => {
@@ -294,11 +407,39 @@ export default function App() {
 
   const handleSignOut = async () => {
     await logout();
+    clearJourney();
     try { localStorage.removeItem('harved_last_tab'); } catch {}
     setIsChantingOpen(false);
+    setIsChantingExperienceOpen(false);
     setUser(prev => ({ ...prev, isLoggedIn: false }));
     dispatchHomeHeroSession({ type: 'signed-out' });
     setShowSplash(true);
+  };
+
+  const handleAccountDeletion = async () => {
+    const deletionResult = await deleteCurrentAccount();
+    let localSignOutError: unknown;
+    try {
+      await logout();
+    } catch (error) {
+      localSignOutError = error;
+    }
+    clearJourney();
+    try { localStorage.removeItem('harved_last_tab'); } catch {}
+    setIsChantingOpen(false);
+    setIsChantingExperienceOpen(false);
+    setUser(prev => ({ ...prev, isLoggedIn: false }));
+    dispatchHomeHeroSession({ type: 'signed-out' });
+    setShowSplash(true);
+    const messages: string[] = [];
+    messages.push(deletionResult.recoveryPending
+      ? 'Your account and sign-in were deleted, but final cleanup is still pending. Contact support if this message persists.'
+      : 'Your account and associated personal data have been deleted.');
+    if (localSignOutError) {
+      console.error('[account] Account was deleted, but local session cleanup failed.', localSignOutError);
+      messages.push('Your account was deleted. Close and reopen the app to clear the local session.');
+    }
+    window.alert(messages.join('\n\n'));
   };
 
   const handleSignInSuccess = (userData: Partial<UserProfile>) => {
@@ -344,9 +485,8 @@ export default function App() {
             user={user}
             streakDays={user.dayStreak}
             onTabChange={handleTabChange}
-            onOpenGratitudeModal={() => setIsGratitudeOpen(true)}
-            onOpenChantingModal={() => setIsChantingOpen(true)}
-            userEmail={user.email}
+            onOpenGratitudeModal={openGratitude}
+            onOpenChantingExperience={openChantingExperience}
             readingProgress={user.reading_progress}
             playInitialHeroAnimation={homeHeroSession.animationPending}
             initialRevealPhase={homeHeroSession.revealPhase}
@@ -357,11 +497,15 @@ export default function App() {
 
       case 'library':
         return (
-          <ScriptureReader
+          <ChantHomeSection
+            entryPoint="library"
+            onDetailScreenChange={setIsLibraryReaderScreen}
+            userId={user.id || user.email || 'authenticated-user'}
             bookmarks={user.bookmarks}
             onToggleBookmark={handleToggleBookmark}
-            onTabChange={handleTabChange}
-            preferredReadingLanguage={user.preferred_reading_language ?? 'en'}
+            onClose={() => handleTabChange('home')}
+            onNavigateToMusic={() => handleTabChange('music')}
+            preferredLanguage={user.preferred_reading_language ?? 'en'}
             readingProgress={user.reading_progress ?? null}
             onPreferredLanguageChange={handlePreferredReadingLanguageChange}
             onReadingProgressChange={handleReadingProgressChange}
@@ -376,7 +520,7 @@ export default function App() {
             tasks={sadhanaTasks}
             user={user}
             onToggleTask={handleToggleTask}
-            onOpenGratitudeModal={() => setIsGratitudeOpen(true)}
+            onOpenGratitudeModal={openGratitude}
             onOpenChantingModal={() => setIsChantingOpen(true)}
             onOpenAddTaskModal={() => setIsAddTaskOpen(true)}
             streakDays={user.dayStreak}
@@ -421,17 +565,18 @@ export default function App() {
             verses={GITA_VERSES}
             onTabChange={handleTabChange}
             onSignOut={handleSignOut}
+            onDeleteAccount={handleAccountDeletion}
             onRemoveBookmark={handleToggleBookmark}
           />
         );
 
       case 'achievements':
-        return (
+        return phase2Features.achievements ? (
           <AchievementsView
             user={user}
             onTabChange={handleTabChange}
           />
-        );
+        ) : null;
 
       case 'festivals':
         if (selectedFestivalId) {
@@ -457,7 +602,7 @@ export default function App() {
         );
 
       case 'notifications':
-        return <NotificationsView onTabChange={handleTabChange} userEmail={user.email} />;
+        return <NotificationsView onTabChange={handleTabChange} />;
 
       default:
         return (
@@ -467,7 +612,7 @@ export default function App() {
             tasks={sadhanaTasks}
             user={user}
             onToggleTask={handleToggleTask}
-            onOpenGratitudeModal={() => setIsGratitudeOpen(true)}
+            onOpenGratitudeModal={openGratitude}
             onOpenChantingModal={() => setIsChantingOpen(true)}
             onOpenAddTaskModal={() => setIsAddTaskOpen(true)}
             streakDays={user.dayStreak}
@@ -507,32 +652,35 @@ export default function App() {
             clearJourney();
             setJourneyMode('login');
           }}
+          onBackToSplash={() => {
+            clearJourney();
+            setShowTempleJourney(false);
+            setShowSplash(true);
+          }}
         />
       )}
 
       {/* Main Active View */}
-      <main><PageContentBoundary page={currentTab}>{!showSplash && !showTempleJourney && renderActiveTab()}</PageContentBoundary></main>
+      <main style={{ paddingBottom: !showSplash && !showTempleJourney && user.isLoggedIn && currentTab !== 'auth' && !showTempleMap && currentTab !== 'festivals' ? 32 : undefined }}><PageContentBoundary page={currentTab}>{!showSplash && !showTempleJourney && renderActiveTab()}</PageContentBoundary></main>
 
       {!showSplash && !showTempleJourney && user.isLoggedIn && (musicVisited || currentTab === 'music') && <Suspense fallback={<div className="fixed inset-0 z-40 mx-auto max-w-md bg-[#19120e] p-5 pt-16"><ContentSkeleton kind="albums" /></div>}><DevotionalAudioView userId={user.email} active={currentTab === 'music'} onBack={() => handleTabChange('home')} onProfile={() => handleTabChange('profile')} onNotifications={() => handleTabChange('notifications')} /></Suspense>}
 
       {!showSplash && !showTempleJourney && user.isLoggedIn && <GlobalAudioPlayer userId={user.email} route={currentTab} />}
 
       {/* Global Bottom Navigation */}
-      {!showSplash && !showTempleJourney && currentTab !== 'auth' && user.isLoggedIn && !showTempleMap && currentTab !== 'festivals' && (
+      {!showSplash && !showTempleJourney && currentTab !== 'auth' && user.isLoggedIn && !showTempleMap && currentTab !== 'festivals' && !(isChantingExperienceOpen && isChantingDetailScreen) && !(currentTab === 'library' && isLibraryReaderScreen) && (
         <BottomNav
           currentTab={currentTab}
-          onTabChange={handleTabChange}
+          onTabChange={handleBottomNavChange}
           homeRevealState={homeHeroSession.revealPhase}
         />
       )}
 
       {/* Modals */}
       <Suspense fallback={null}>
-      {isGratitudeOpen && <GratitudeModal
-        entries={user.gratitudeLogs}
-        isOpen={isGratitudeOpen}
-        onClose={() => setIsGratitudeOpen(false)}
-        onSaveGratitude={handleSaveGratitude}
+      {isGratitudeOpen && <GratitudeExperience
+        onClose={requestGratitudeClose}
+        onDraftChange={setGratitudeDraftDirty}
       />}
 
       {isChantingOpen && <JapaCounterModal
@@ -540,6 +688,19 @@ export default function App() {
         isOpen={isChantingOpen}
         onClose={() => setIsChantingOpen(false)}
         onCompleteChanting={handleCompleteChanting}
+      />}
+      {isChantingExperienceOpen && <ChantHomeSection
+        onDetailScreenChange={setIsChantingDetailScreen}
+        onClose={() => setIsChantingExperienceOpen(false)}
+        onNavigateToMusic={() => handleTabChange('music')}
+        userId={user.id || user.email || 'authenticated-user'}
+        readingProgress={user.reading_progress ?? null}
+        preferredLanguage={user.preferred_reading_language ?? 'en'}
+        onPreferredLanguageChange={handlePreferredReadingLanguageChange}
+        bookmarks={user.bookmarks}
+        onToggleBookmark={handleToggleBookmark}
+        notes={user.notes}
+        onSaveNote={(id, text) => setUser(previous => ({ ...previous, notes: { ...previous.notes, [id]: text } }))}
       />}
 
       {isAddTaskOpen && <AddTaskModal
@@ -549,6 +710,14 @@ export default function App() {
       />}
 
       </Suspense>
+      {showExitConfirmation && <ExitConfirmationDialog
+        onCancel={() => setShowExitConfirmation(false)}
+        onExit={() => {
+          void CapacitorApp.exitApp().catch(error =>
+            console.error('[navigation] Harived could not exit:', error)
+          );
+        }}
+      />}
     </div>
   );
 }

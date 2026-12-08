@@ -46,7 +46,7 @@ export const EmotionDetailView: React.FC<Props> = ({ emotion, onBack }) => {
   };
 
   return (
-    <div className="max-w-md mx-auto relative overflow-x-hidden min-h-screen bg-[#0A0A0A] text-[#E5E5E5] font-serif-main select-none pb-28">
+    <div className="tablet-page max-w-md mx-auto relative overflow-x-hidden min-h-screen bg-[#0A0A0A] text-[#E5E5E5] font-serif-main select-none pb-28">
       {shareNotice && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[90] bg-[#D4AF37] text-black font-sans font-bold text-xs py-2 px-4 rounded-full shadow-2xl animate-bounce">
           {shareNotice}
@@ -175,7 +175,7 @@ export const EmotionDetailView: React.FC<Props> = ({ emotion, onBack }) => {
                   <div className="w-12 h-12 rounded-full border border-[#8B6B1D]/40 flex items-center justify-center mb-2 group-active:bg-[#D4AF37]/10 transition-colors">
                     <span className="text-[#D4AF37] font-bold text-xs">{idx + 1}</span>
                   </div>
-                  <span className="text-[10px] text-gray-400 font-serif-main leading-tight">
+                  <span className="text-[length:var(--font-meta)] text-gray-400 font-serif-main leading-tight">
                     {act.title}<br />{act.sub}
                   </span>
                 </div>

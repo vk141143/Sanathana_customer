@@ -1,27 +1,42 @@
-import { getApps, initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
+import { createClient } from '@supabase/supabase-js';
 import { XpError, type Principal } from './contracts';
 
-export type TokenVerifier = (token: string, checkRevoked: boolean) => Promise<Pick<DecodedIdToken, 'uid' | 'sub' | 'aud' | 'iss'>>;
-export function createFirebaseVerifier(projectId: string | undefined, verify?: TokenVerifier) {
+export type TokenVerifier = (token: string) => Promise<string | null>;
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function createSupabaseVerifier(
+  url: string | undefined,
+  anonKey: string | undefined,
+  verify?: TokenVerifier,
+) {
   return async (authorization: string | undefined): Promise<Principal> => {
-    const token = authorization?.match(/^Bearer (\S+)$/)?.[1];
+    const token = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
     if (!token) throw new XpError('AUTH_REQUIRED', 401);
-    if (!projectId || !/^[a-z][a-z0-9-]{4,62}$/.test(projectId)) throw new XpError('AUTH_UNAVAILABLE', 503);
+    if (!url || !anonKey || !url.startsWith('https://')) {
+      throw new XpError('AUTH_UNAVAILABLE', 503);
+    }
+
     try {
-      let verifier = verify;
-      if (!verifier) {
-        const name = `sadhana-xp-${projectId}`;
-        const app = getApps().find(a => a.name === name) ?? initializeApp({ projectId, credential: applicationDefault() }, name);
-        verifier = (token, revoked) => getAuth(app).verifyIdToken(token, revoked);
+      let userId: string | null;
+      if (verify) {
+        userId = await verify(token);
+      } else {
+        const client = createClient(url, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data, error } = await client.auth.getUser(token);
+        if (error) {
+          if (error.status === 401 || error.status === 403) throw new XpError('AUTH_INVALID', 401);
+          throw new XpError('AUTH_UNAVAILABLE', 503);
+        }
+        userId = data.user?.id ?? null;
       }
-      const decoded = await verifier(token, true);
-      if (!decoded.uid || decoded.uid !== decoded.sub || decoded.aud !== projectId || decoded.iss !== `https://securetoken.google.com/${projectId}`) throw new XpError('AUTH_INVALID', 401);
-      return { uid: decoded.uid, projectId };
+
+      if (!userId || !uuid.test(userId)) throw new XpError('AUTH_INVALID', 401);
+      return { uid: userId };
     } catch (error) {
       if (error instanceof XpError) throw error;
-      const code = (error as { code?: string }).code;
-      if (code && ['auth/id-token-revoked','auth/id-token-expired','auth/argument-error','auth/invalid-id-token','auth/user-disabled','auth/user-not-found'].includes(code)) throw new XpError('AUTH_INVALID', 401);
       throw new XpError('AUTH_UNAVAILABLE', 503);
     }
   };

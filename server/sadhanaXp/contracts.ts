@@ -1,7 +1,7 @@
 export const categories = ['meditation', 'japa', 'mantra', 'gratitude', 'scripture_reading'] as const;
 export type Category = typeof categories[number];
 export type Submission = { category: Category; sourceId: string; idempotencyKey: string };
-export type Principal = { uid: string; projectId: string };
+export type Principal = { uid: string };
 export type Evidence = {
   uid: string; sourceId: string; practiceId: string; category: Category;
   sourceKind: 'meditation_session' | 'chant_session' | 'sadhana_session';

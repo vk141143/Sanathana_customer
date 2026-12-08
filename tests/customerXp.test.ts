@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { createFirebaseVerifier } from '../server/sadhanaXp/auth';
+import { createSupabaseVerifier } from '../server/sadhanaXp/auth';
 import { createSourceAdapter } from '../server/sadhanaXp/adapters';
 import { createXpService } from '../server/sadhanaXp/service';
 import { LEVELS, BASE_XP, XP_MULTIPLIERS } from '../src/services/sadhana/progressConfig';
@@ -80,17 +80,15 @@ async function buildDb() {
   return { db, scalar, award, a, b, admin, identity, japa, meditation };
 }
 
-// ── 1. Firebase auth ──────────────────────────────────────────────────────────
+// ── 1. Supabase auth ──────────────────────────────────────────────────────────
 
-test('Firebase verifier: missing token, mismatched sub, forged XP field all rejected', async () => {
-  const verify = createFirebaseVerifier('sanatana-test', async (_t, revoked) => {
-    assert.equal(revoked, true);
-    return { uid: 'firebase-A', sub: 'firebase-A', aud: 'sanatana-test', iss: 'https://securetoken.google.com/sanatana-test' };
-  });
+test('Supabase verifier: missing/invalid identity and forged XP field are rejected', async () => {
+  const userId = '8a1b7c3d-2e4f-4a6b-8c0d-1e2f3a4b5c6d';
+  const verify = createSupabaseVerifier('https://example.supabase.co', 'anon-key', async token => token === 'token' ? userId : null);
   await assert.rejects(verify(undefined), /AUTH_REQUIRED/);
-  assert.equal((await verify('Bearer token')).uid, 'firebase-A');
+  assert.equal((await verify('Bearer token')).uid, userId);
   await assert.rejects(
-    createFirebaseVerifier('sanatana-test', async () => ({ uid: 'A', sub: 'B', aud: 'sanatana-test', iss: '' }))('Bearer x'),
+    createSupabaseVerifier('https://example.supabase.co', 'anon-key', async () => 'not-a-uuid')('Bearer x'),
     /AUTH_INVALID/,
   );
   const svc = createXpService({ verify, source: async () => { throw new Error('must not read'); }, repository: {} as never });
@@ -98,7 +96,7 @@ test('Firebase verifier: missing token, mismatched sub, forged XP field all reje
   let owner = '';
   const read = createXpService({ verify, source: async () => { throw 0; }, repository: { summary: async (uid: string) => { owner = uid; return { available: false }; } } as never });
   await read.summary('Bearer token');
-  assert.equal(owner, 'firebase-A');
+  assert.equal(owner, userId);
 });
 
 // ── 2. Source adapter rejections ─────────────────────────────────────────────

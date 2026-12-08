@@ -30,7 +30,7 @@ test('Sadhana category navigation opens the selected Admin Meditation practice',
     plugins: [{
       name: 'sadhana-navigation-test-services',
       setup(builder) {
-        builder.onResolve({ filter: /^(firebase\/auth|.*\/lib\/firebase|.*\/ScriptureReader|.*\/MeditationView|.*\/SadhanaPracticeCard|.*\/JapaMalaVisualization|.*\/practiceReading|.*\/practiceSessions|.*\/practiceCatalog|.*\/SadhanaVisuals)$/ }, args => ({
+        builder.onResolve({ filter: /^(firebase\/auth|.*\/lib\/firebase|.*\/lib\/supabase|.*\/lib\/auth|.*\/ScriptureReader|.*\/MeditationView|.*\/SadhanaPracticeCard|.*\/JapaMalaVisualization|.*\/practiceReading|.*\/practiceSessions|.*\/practiceCatalog|.*\/SadhanaVisuals)$/ }, args => ({
           path: args.path,
           namespace: 'fixture',
         }));
@@ -40,6 +40,14 @@ test('Sadhana category navigation opens the selected Admin Meditation practice',
             loader: 'js',
           };
           if (args.path.endsWith('/lib/firebase')) return { contents: 'export const auth = {};', loader: 'js' };
+          if (args.path.endsWith('/lib/supabase')) return {
+            contents: 'export const supabase = { auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };',
+            loader: 'js',
+          };
+          if (args.path.endsWith('/lib/auth')) return {
+            contents: 'export const resolveCanonicalCustomer = async () => ({ customerId: "customer", legacyFirebaseUid: null });',
+            loader: 'js',
+          };
           if (args.path.endsWith('/MeditationView')) return {
             contents: "export const MeditationView = ({initialPractice}) => globalThis.React.createElement('div', {'data-practice-id': initialPractice.id}, initialPractice.name);",
             loader: 'js',

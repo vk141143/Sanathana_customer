@@ -34,7 +34,7 @@ export function hasSlokaAudio(
     successfulAudioStatuses.has(audioStatus?.trim().toLowerCase() ?? '');
 }
 
-export function resolveSlokaAudioUrl(audioReference: string, publicBaseUrl?: string): string {
+export function resolveSlokaAudioUrl(audioReference: string, publicBaseUrl: string = r2PublicBaseUrl): string {
   const reference = audioReference.trim();
   if (!reference) throw new Error('Sloka audio path is empty.');
 

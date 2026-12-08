@@ -1,5 +1,4 @@
 import { createSadhanaXpRouter } from './server/sadhanaXp/router';
-import { createAuthRouter } from './server/auth/router';
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
@@ -37,7 +36,6 @@ async function startServer() {
 
   app.use(createHarvedCorsMiddleware());
   app.use(express.json());
-  app.use('/api/auth', createAuthRouter());
   app.use('/api/sadhana-xp', createSadhanaXpRouter());
 
   app.use('/api/tts', createSarvamTtsRouter(createSarvamTtsDependencies()));
@@ -45,6 +43,10 @@ async function startServer() {
   // API Routes
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', app: 'SANATANA' });
+  });
+
+  app.use('/api/auth', (_req, res) => {
+    res.status(410).json({ error: 'Authentication is managed by Supabase Auth.' });
   });
 
   // AI Divine Wisdom Guidance Endpoint

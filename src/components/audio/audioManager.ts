@@ -4,15 +4,17 @@ import type { Discourse, PravachanaCategory, PravachanaSpeaker } from '../../ser
 import { claimAudioFocus, registerAudioFocus } from '../../lib/audioFocus';
 
 export interface SharedAudioState extends PlayerState {
-  type: 'music' | 'pravachana' | null;
+  type: 'music' | 'pravachana' | 'chant' | null;
   loading: boolean;
   view: 'circle' | 'compact' | 'full';
   speed: number;
+  chantVolume: number;
+  autoPlayNext: boolean;
   pravachana: { queue: Discourse[]; album: PravachanaCategory; speaker: PravachanaSpeaker } | null;
 }
 const empty = (): SharedAudioState => ({ type: null, album: null, track: null, trackIndex: 0,
   isPlaying: false, currentSec: 0, durationSec: 0, isShuffle: false, isRepeat: false,
-  error: null, loading: false, view: 'circle', speed: 1, pravachana: null });
+  error: null, loading: false, view: 'circle', speed: 1, chantVolume: 1, autoPlayNext: true, pravachana: null });
 
 // A single lazily-created element outlives route components. No hook owns media.
 export class AudioManager {
@@ -44,7 +46,9 @@ export class AudioManager {
     if (!progressOnly) this.listeners.forEach(listener => listener());
   };
   private element() {
-    if (!this.audio) this.audio = registerAudioFocus(this.createAudio());
+    if (!this.audio) {
+      this.audio = registerAudioFocus(this.createAudio());
+    }
     return this.audio;
   }
   private bind(audio: HTMLAudioElement, generation: number) {
@@ -60,6 +64,10 @@ export class AudioManager {
       ended: () => {
         if (!valid() || !audio.ended) return;
         if (this.state.isRepeat) { audio.currentTime = 0; this.resume(); }
+        else if (this.state.type === 'chant' &&
+          (!this.state.autoPlayNext || (this.state.album?.tracks?.length ?? 0) <= 1)) {
+          this.update({ isPlaying: false, loading: false });
+        }
         else this.next();
       },
     };
@@ -74,6 +82,7 @@ export class AudioManager {
       return;
     }
     const audio = this.element();
+    audio.volume = type === 'chant' ? this.state.chantVolume : 1;
     ++this.request;
     this.removeEvents();
     audio.pause();
@@ -86,6 +95,7 @@ export class AudioManager {
     this.resume();
   }
   play = (album: SupabaseAlbum, index: number) => this.select(album, index, 'music', null);
+  playChant = (album: SupabaseAlbum, index = 0) => this.select(album, index, 'chant', null);
   playPravachana = (queue: Discourse[], index: number, album: PravachanaCategory, speaker: PravachanaSpeaker) => {
     const collection: SupabaseAlbum = { id: album.id, title: album.name, artist: speaker.name,
       description: album.description, cover_url: album.thumbnail_url || speaker.profile_image_url || '',
@@ -133,6 +143,14 @@ export class AudioManager {
   };
   toggleShuffle = () => this.update({ isShuffle: !this.state.isShuffle });
   toggleRepeat = () => this.update({ isRepeat: !this.state.isRepeat });
+  setRepeat = (isRepeat: boolean) => this.update({ isRepeat });
+  setAutoPlayNext = (autoPlayNext: boolean) => this.update({ autoPlayNext });
+  setChantVolume = (volume: number) => {
+    if (!Number.isFinite(volume)) return;
+    const chantVolume = Math.min(1, Math.max(0, volume));
+    if (this.audio && this.state.type === 'chant') this.audio.volume = chantVolume;
+    this.update({ chantVolume });
+  };
   setSpeed = (speed: number) => {
     if (![.75, 1, 1.25, 1.5, 2].includes(speed)) return;
     if (this.audio && this.state.type === 'pravachana') this.audio.playbackRate = speed;

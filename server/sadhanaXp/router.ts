@@ -1,17 +1,22 @@
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
-import { createFirebaseVerifier } from './auth';
+import { createSupabaseVerifier } from './auth';
 import { createSourceAdapter, createSupabaseSourceStore, isAdapterApproved } from './adapters';
 import { createXpRepository } from './repository';
 import { createXpService } from './service';
 import { XpError, parseReportQuery, type Category, type XpDiagnostic } from './contracts';
 import type { CustomerXpSummary } from './summary';
+import { phase2Features } from '../../src/lib/phase2Features';
 
 /** Mountable Express router; disabled by default. No dependency on browser code. */
 export function createSadhanaXpRouter(env: NodeJS.ProcessEnv = process.env) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    if (!phase2Features.xp) {
+      res.status(503).json({ code: 'XP_INTEGRATION_NOT_ENABLED' });
+      return;
+    }
     if (req.path === '/v1/diagnostic') {
       if (!['development', 'test'].includes(env.NODE_ENV ?? '') || env.SADHANA_XP_DIAGNOSTICS_ENABLED !== 'true') {
         res.status(404).json({ code: 'DIAGNOSTIC_NOT_AVAILABLE' });
@@ -20,7 +25,10 @@ export function createSadhanaXpRouter(env: NodeJS.ProcessEnv = process.env) {
       next();
       return;
     }
-    if (env.SADHANA_XP_API_ENABLED !== 'true') { res.status(503).json({ code: 'XP_INTEGRATION_NOT_ENABLED' }); return; }
+    if (env.SADHANA_XP_API_ENABLED !== 'true') {
+      res.status(503).json({ code: 'XP_INTEGRATION_NOT_ENABLED' });
+      return;
+    }
     next();
   });
   router.use(express.json({ limit: '8kb' }));
@@ -30,9 +38,9 @@ export function createSadhanaXpRouter(env: NodeJS.ProcessEnv = process.env) {
     return { url, key, anon };
   };
   const service = () => {
-    const { url, key } = settings();
+    const { url, key, anon } = settings();
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-    return createXpService({ verify: createFirebaseVerifier(env.FIREBASE_PROJECT_ID), source: createSourceAdapter(createSupabaseSourceStore(db)), repository: createXpRepository(db) });
+    return createXpService({ verify: createSupabaseVerifier(url, anon), source: createSourceAdapter(createSupabaseSourceStore(db)), repository: createXpRepository(db) });
   };
   const route = (handler: (req: express.Request) => Promise<unknown>): express.RequestHandler => async (req, res) => {
     try { res.json(await handler(req)); }
@@ -45,8 +53,8 @@ export function createSadhanaXpRouter(env: NodeJS.ProcessEnv = process.env) {
     const body = req.body ?? {};
     if (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(k => k !== 'timezone')) throw new XpError('INVALID_REQUEST');
     const tz = typeof body.timezone === 'string' && body.timezone.length <= 100 ? body.timezone : 'UTC';
-    const principal = await createFirebaseVerifier(env.FIREBASE_PROJECT_ID)(req.headers.authorization);
-    const { url, key } = settings();
+    const { url, key, anon } = settings();
+    const principal = await createSupabaseVerifier(url, anon)(req.headers.authorization);
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await db.rpc('initialize_new_sadhana_xp_customer', { p_firebase_uid: principal.uid, p_timezone: tz });
     if (error) {

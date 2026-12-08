@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { SupabaseAlbum } from './useSupabaseAudio';
 
 export const musicCategories = {
-  Chants: ['chant', 'mantra', 'gayatri', 'namah', 'namo'],
+  Chant: ['chant', 'mantra', 'gayatri', 'namah', 'namo'],
   Stotrams: ['stotram', 'stotra', 'ashtakam', 'suktam', 'chalisa', 'kavacham'],
   Bhajans: ['bhajan', 'kirtan', 'keerthan'],
   Vishnu: ['vishnu', 'narayana'], Shiva: ['shiva', 'siva'],

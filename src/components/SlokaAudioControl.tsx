@@ -62,7 +62,7 @@ export function SlokaAudioControl({ slokaId, audioSource }: SlokaAudioControlPro
         <span>{buttonText}</span>
       </button>
       {isCurrentSloka && playback.error && (
-        <span role="status" className="absolute right-0 top-full z-[60] mt-2 w-56 rounded-lg border border-red-400/30 bg-[#1c1b1b] p-2 text-right text-[11px] text-red-300 shadow-xl">
+        <span role="status" className="absolute right-0 top-full z-[60] mt-2 w-56 rounded-lg border border-red-400/30 bg-[#1c1b1b] p-2 text-right text-[length:var(--font-meta)] text-red-300 shadow-xl">
           {playback.error}
         </span>
       )}

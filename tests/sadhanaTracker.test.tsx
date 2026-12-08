@@ -155,8 +155,8 @@ test('progress analytics live on My Progress, with the practice catalogue kept s
     assert.match(japaCard?.textContent ?? '', /108/);
     assert.match(japaCard?.textContent ?? '', /repetitions today/);
     for (const category of categories) assert.ok(Array.from(container.querySelectorAll('.sadhana-category-card')).some(card => card.textContent?.includes(category)));
-    assert.equal(container.querySelectorAll('.journey-streaks').length, 1);
-    assert.equal(container.querySelectorAll('.journey-achievements').length, 1);
+    assert.equal(container.querySelectorAll('.journey-streaks').length, 0);
+    assert.equal(container.querySelectorAll('.journey-achievements').length, 0);
     assert.doesNotMatch(container.textContent ?? '', /Streak source|gateway|Session history unavailable|XP is not assigned/);
     const weekly = container.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')!;
     await act(async () => weekly.click());
@@ -166,7 +166,7 @@ test('progress analytics live on My Progress, with the practice catalogue kept s
     const monthly = container.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!;
     await act(async () => monthly.click());
     assert.ok(container.querySelector('.journey-heatmap'));
-    assert.equal(container.querySelectorAll('.journey-streaks').length, 1);
+    assert.equal(container.querySelectorAll('.journey-streaks').length, 0);
     const heading = container.querySelector('.sadhana-chart-header h2')?.textContent;
     assert.ok(container.querySelector<HTMLButtonElement>('[aria-label="Next month"]')?.disabled);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!.click());

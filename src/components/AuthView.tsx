@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { UserProfile, NavTab } from '../types';
 import {
   requestRegisterOtp, verifyRegisterOtp, completeRegistration,
-  login, requestForgotOtp, verifyForgotOtp, resetPassword,
+  login,
 } from '../lib/auth';
 
 import { readRegistrationDraft, saveRegistrationDraft, clearRegistrationDraft, type RegistrationStage } from '../lib/registrationDraft';
@@ -19,10 +19,7 @@ type AuthMode =
   | 'login'
   | 'register-email'   // enter email → request OTP
   | 'register-otp'     // enter configured email OTP
-  | 'register-complete'// enter name + password
-  | 'forgot-email'
-  | 'forgot-otp'
-  | 'forgot-reset';
+  | 'register-complete';// enter name + password
 
 const EyeIcon = ({ open }: { open: boolean }) => open ? (
   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -53,9 +50,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Tokens from OTP verification steps
+  // The registration access token stays in memory only.
   const [verifiedToken, setVerifiedToken] = useState('');
-  const [resetToken, setResetToken] = useState('');
 
   const clearMessages = () => { setError(''); setSuccessMsg(''); };
   const go = (m: AuthMode) => { if (busy.current) return; if (m === 'login') clearRegistrationDraft(); setMode(m); clearMessages(); };
@@ -112,18 +108,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
     'register-email': 'Begin Your Sacred Journey',
     'register-otp': 'Verify Your Email',
     'register-complete': 'Complete Your Profile',
-    'forgot-email': 'Reset Your Password',
-    'forgot-otp': 'Enter Reset Code',
-    'forgot-reset': 'Create New Password',
   };
   const modeSubtitle: Record<AuthMode, string> = {
     'login': 'Sign in to continue your spiritual path.',
     'register-email': 'Enter your email to receive a verification code.',
     'register-otp': `We sent an 8-digit code to ${email}`,
     'register-complete': 'Set your name and password to complete registration.',
-    'forgot-email': 'Enter your email to receive a reset code.',
-    'forgot-otp': `We sent an 8-digit code to ${email}`,
-    'forgot-reset': 'Enter your new password.',
   };
 
   // ── LOGIN ──
@@ -198,49 +188,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
     busy.current = false; setLoading(false);
   };
 
-  // ── FORGOT: request OTP ──
-  const handleForgotRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy.current) return; clearMessages(); setLoading(true); busy.current = true;
-    try {
-      await requestForgotOtp(email.trim());
-      setMode('forgot-otp');
-    } catch (err) {
-      setError((err as Error).message || 'Could not send code.');
-    }
-    busy.current = false; setLoading(false);
-  };
-
-  // ── FORGOT: verify OTP ──
-  const handleForgotVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy.current) return; clearMessages(); setLoading(true); busy.current = true;
-    try {
-      const token = await verifyForgotOtp(email.trim(), otp.trim());
-      setResetToken(token);
-      setOtp('');
-      setMode('forgot-reset');
-    } catch (err) {
-      setError((err as Error).message || 'Invalid code.');
-    }
-    busy.current = false; setLoading(false);
-  };
-
-  // ── FORGOT: reset password ──
-  const handleForgotReset = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy.current) return; clearMessages();
-    if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
-    if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
-    setLoading(true); busy.current = true;
-    try {
-      await resetPassword(email.trim(), resetToken, password);
-      setSuccessMsg('Password reset! Please sign in with your new password.');
-      setPassword(''); setConfirmPassword('');
-      setMode('login');
-    } catch (err) {
-      setError((err as Error).message || 'Reset failed.');
-    }
-    busy.current = false; setLoading(false);
-  };
-
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] relative overflow-x-hidden flex flex-col justify-center items-center px-5 py-10">
       {/* Background */}
@@ -252,12 +199,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(10,10,10,0.9)_100%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-sm">
+      <div className="tablet-form relative z-10 w-full max-w-sm">
 
         <header className="text-center mb-7">
           <div className="text-5xl text-[#f2c377] leading-none mb-2 select-none font-sanskrit">ॐ</div>
           <h1 className="font-cinzel text-2xl tracking-[0.3em] text-[#f2c377] uppercase font-bold">Harived</h1>
-          <p className="font-label-sm text-[10px] text-[#e7c680]/70 tracking-[0.2em] uppercase mt-0.5">Eternal Wisdom. Timeless Truth.</p>
+          <p className="font-label-sm text-[length:var(--font-meta)] text-[#e7c680]/70 tracking-[0.2em] uppercase mt-0.5">Eternal Wisdom. Timeless Truth.</p>
           <div className="mt-5">
             <h2 className="font-garamond text-xl text-[#e5e2e1] font-bold">{modeTitle[mode]}</h2>
             <p className="text-xs text-[#d2c4b3]/70 mt-1">{modeSubtitle[mode]}</p>
@@ -288,9 +235,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
                   <input type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" className={inputClass} />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-[#d2c4b3]/50 hover:text-[#f2c377]"><EyeIcon open={showPassword} /></button>
                 </div>
-              </div>
-              <div className="text-right pt-1">
-                <button type="button" onClick={() => go('forgot-email')} className="text-[10px] text-[#f2c377]/70 hover:text-[#f2c377] transition-colors">Forgot Password?</button>
               </div>
               <div className="pt-3">
                 <button type="submit" disabled={loading} className="gold-button w-full h-12 rounded-xl font-label-sm text-[#432c00] font-bold uppercase tracking-widest text-xs disabled:opacity-50">
@@ -374,76 +318,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
             </form>
           )}
 
-          {/* ── FORGOT: email ── */}
-          {mode === 'forgot-email' && (
-            <form onSubmit={handleForgotRequestOtp} className="space-y-1">
-              <div className={fieldClass}>
-                <div className="flex items-center gap-3 px-1">
-                  <EmailIcon />
-                  <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Your Email Address" className={inputClass} />
-                </div>
-              </div>
-              <div className="pt-4">
-                <button type="submit" disabled={loading} className="gold-button w-full h-12 rounded-xl font-label-sm text-[#432c00] font-bold uppercase tracking-widest text-xs disabled:opacity-50">
-                  {loading ? 'Sending Code…' : 'Send Reset Code'}
-                </button>
-              </div>
-              <div className="text-center pt-2">
-                <button type="button" onClick={() => go('login')} className="text-xs text-[#f2c377]/70 hover:text-[#f2c377]">← Back to Sign In</button>
-              </div>
-            </form>
-          )}
-
-          {/* ── FORGOT: OTP ── */}
-          {mode === 'forgot-otp' && (
-            <form onSubmit={handleForgotVerifyOtp} className="space-y-1">
-              <div className={fieldClass}>
-                <div className="flex items-center gap-3 px-1">
-                  <svg className={iconClass} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                  </svg>
-                  <input
-                    type="text" inputMode="numeric" pattern="\d{8}" maxLength={8} required
-                    value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="8-digit code" className={inputClass}
-                  />
-                </div>
-              </div>
-              <div className="pt-4">
-                <button type="submit" disabled={loading || otp.length !== 8} className="gold-button w-full h-12 rounded-xl font-label-sm text-[#432c00] font-bold uppercase tracking-widest text-xs disabled:opacity-50">
-                  {loading ? 'Verifying…' : 'Verify Code'}
-                </button>
-              </div>
-              <div className="text-center pt-2">
-                <button type="button" onClick={() => go('forgot-email')} className="text-xs text-[#f2c377]/70 hover:text-[#f2c377]">← Change email / resend</button>
-              </div>
-            </form>
-          )}
-
-          {/* ── FORGOT: reset ── */}
-          {mode === 'forgot-reset' && (
-            <form onSubmit={handleForgotReset} className="space-y-1">
-              <div className={fieldClass}>
-                <div className="flex items-center gap-3 px-1">
-                  <LockIcon />
-                  <input type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)} placeholder="New Password (min 8 chars)" className={inputClass} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-[#d2c4b3]/50 hover:text-[#f2c377]"><EyeIcon open={showPassword} /></button>
-                </div>
-              </div>
-              <div className={fieldClass}>
-                <div className="flex items-center gap-3 px-1">
-                  <LockIcon />
-                  <input type={showPassword ? 'text' : 'password'} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Confirm New Password" className={inputClass} />
-                </div>
-              </div>
-              <div className="pt-4">
-                <button type="submit" disabled={loading} className="gold-button w-full h-12 rounded-xl font-label-sm text-[#432c00] font-bold uppercase tracking-widest text-xs disabled:opacity-50">
-                  {loading ? 'Resetting…' : 'Reset Password'}
-                </button>
-              </div>
-            </form>
-          )}
-
           {/* Toggle login / register */}
           {(mode === 'login' || mode === 'register-email') && (
             <p className="text-center text-xs text-[#d2c4b3]/60 mt-5">
@@ -457,7 +331,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSignInSuccess, onTabChange
             </p>
           )}
 
-          <p className="text-center font-label-sm text-[10px] text-[#d2c4b3]/40 mt-4">
+          <p className="text-center font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/40 mt-4">
             By continuing, you agree to our{' '}
             <span className="text-[#e7c680]/60 underline cursor-pointer">Terms</span>
             {' '}•{' '}

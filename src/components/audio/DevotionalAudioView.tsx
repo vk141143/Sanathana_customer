@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { SupabaseAlbum, useSupabaseAudio } from './useSupabaseAudio';
 import { useAudioPlayer } from './useAudioPlayer';
+import { useAndroidBackHandler } from '../../lib/androidBack';
 import { AudioAlbumsScreen } from './AudioAlbumsScreen';
 import { AudioAlbumDetail } from './AudioAlbumDetail';
 import { audioManager } from './audioManager';
@@ -100,6 +101,11 @@ export const DevotionalAudioView: React.FC<Props> = ({ userId = 'device', active
     setRoute(nextRoute);
   };
   const goBack = () => window.history.back();
+  useAndroidBackHandler(() => {
+    if (!active || routeRef.current.screen === 'home') return false;
+    goBack();
+    return true;
+  }, active && route.screen !== 'home', 700);
   const registerCategoryIcon = (value: MusicCategory, icon: HTMLImageElement | null) => {
     if (icon) {
       categoryIconRefs.current[value] = icon;

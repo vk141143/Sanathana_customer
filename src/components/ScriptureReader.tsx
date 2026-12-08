@@ -5,6 +5,7 @@ import {
   fetchPublishedChapters,
   fetchPublishedSlokas,
   fetchSlokaJson,
+  getCachedSlokaJson,
   getLanguageLabel,
   PublishedScripture,
   PublishedChapter,
@@ -16,6 +17,7 @@ import './SacredScroll.css';
 import { TranslationAudioControl } from './TranslationAudioControl';
 import { SlokaAudioControl } from './SlokaAudioControl';
 import { hasSlokaAudio, slokaAudioPlayer } from '../lib/slokaAudio';
+import { useAndroidBackHandler } from '../lib/androidBack';
 import type { PracticeReading } from '../services/sadhana/practiceReading';
 import type { ReadingUnit } from '../services/sadhana/integration/contracts';
 
@@ -40,9 +42,6 @@ interface ScriptureReaderProps {
 type Screen = 'scriptures' | 'chapters' | 'slokas' | 'reader';
 
 const LANGS = ['en', 'te', 'hi', 'kn', 'ml', 'ta'];
-
-// In-memory verse JSON cache: verse_id -> raw R2 JSON payload
-const verseJsonCache = new Map<string, any>();
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -71,10 +70,9 @@ const SlokaSanskritPreview: React.FC<{ sloka: SlokaMetadata }> = ({ sloka }) => 
   useEffect(() => {
     let cancelled = false;
     const loadPreview = async () => {
-      const cacheKey = sloka.verse_id || sloka.id;
       try {
-        const payload = verseJsonCache.get(cacheKey) ?? await fetchSlokaJson(sloka.json_url);
-        verseJsonCache.set(cacheKey, payload);
+        const cached = getCachedSlokaJson(sloka.json_url);
+        const payload = cached.found ? cached.payload : await fetchSlokaJson(sloka.json_url);
         if (!cancelled) setText(payload?.sanskrit?.devanagari ?? '');
       } catch {
         if (!cancelled) setText('');
@@ -206,10 +204,10 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   // ── Fetch single verse JSON from R2 (with in-memory cache) ───────────────
   const loadVerseJson = useCallback(async (sloka: SlokaMetadata) => {
     const request = ++verseRequestRef.current;
-    const cacheKey = sloka.verse_id || sloka.id;
     setErrorVerse(null);
-    if (verseJsonCache.has(cacheKey)) {
-      setVerseJson(verseJsonCache.get(cacheKey));
+    const cached = getCachedSlokaJson(sloka.json_url);
+    if (cached.found) {
+      setVerseJson(cached.payload);
       setLoadingVerse(false);
       return;
     }
@@ -217,7 +215,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     setVerseJson(null);
     try {
       const data = await fetchSlokaJson(sloka.json_url);
-      verseJsonCache.set(cacheKey, data);
       if (request === verseRequestRef.current) setVerseJson(data);
     } catch {
       if (request === verseRequestRef.current) setErrorVerse('This verse is temporarily unavailable. Please try again.');
@@ -321,12 +318,20 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
 
   const currentSloka = slokas[selectedSlokaIdx] ?? null;
   const isBookmarked = currentSloka ? bookmarks.includes(currentSloka.verse_id || currentSloka.id) : false;
+  useAndroidBackHandler(() => {
+    if (showLangDropdown) setShowLangDropdown(false);
+    else if (screen === 'reader') handleBackToSlokas();
+    else if (screen === 'slokas') handleBackToChapters();
+    else if (screen === 'chapters') handleBackToScriptures();
+    else return false;
+    return true;
+  }, screen !== 'scriptures' || showLangDropdown, 700);
 
   // ── SCREEN: SCRIPTURES LIST ───────────────────────────────────────────────
   if (screen === 'scriptures') {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 max-w-md mx-auto">
-        <header className="flex items-center justify-between px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl max-w-md mx-auto border-b border-[#4e4539]/20">
+      <div className="tablet-scripture min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 tablet-page max-w-md mx-auto">
+        <header className="flex items-center justify-between px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl tablet-page max-w-md mx-auto border-b border-[#4e4539]/20">
           <h1 className="font-cinzel text-xl text-[#f2c377] font-bold tracking-widest">LIBRARY</h1>
           <button onClick={() => onTabChange('home')} className="text-[#d2c4b3]/60 hover:text-[#f2c377] transition-colors" aria-label="Home">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8">
@@ -383,7 +388,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           )}
 
           {!loadingScriptures && !errorScriptures && (
-            <div className="space-y-4">
+            <div className="tablet-collection space-y-4">
               {filteredScriptures.map(scripture => (
                 <div
                   key={scripture.id}
@@ -422,8 +427,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   // ── SCREEN: CHAPTERS LIST ─────────────────────────────────────────────────
   if (screen === 'chapters') {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 max-w-md mx-auto">
-        <header className="flex items-center gap-3 px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl max-w-md mx-auto border-b border-[#4e4539]/20">
+      <div className="tablet-scripture min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 tablet-page max-w-md mx-auto">
+        <header className="flex items-center gap-3 px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl tablet-page max-w-md mx-auto border-b border-[#4e4539]/20">
           <BackBtn onClick={handleBackToScriptures} label="Library" />
           <h1 className="font-cinzel text-[#f2c377] font-bold text-base truncate flex-1">{selectedScripture?.name}</h1>
         </header>
@@ -472,7 +477,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           )}
 
           {!loadingChapters && !errorChapters && (
-            <div className="space-y-3">
+            <div className="tablet-collection space-y-3">
               {chapters.map((chapter, idx) => (
                 <div
                   key={chapter.id}
@@ -489,9 +494,9 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="text-[#d2c4b3]/50 text-[10px] font-cinzel uppercase tracking-wider">Chapter {chapter.chapter_number || idx + 1}</p>
+                    <p className="text-[#d2c4b3]/50 text-[length:var(--font-meta)] font-cinzel uppercase tracking-wider">Chapter {chapter.chapter_number || idx + 1}</p>
                     <h3 className="font-cinzel text-[#e5e2e1] font-semibold text-sm leading-tight">{chapter.title}</h3>
-                    {chapter.subtitle && <p className="text-[#d2c4b3]/60 text-xs mt-0.5 truncate">{chapter.subtitle}</p>}
+                    {chapter.subtitle && <p className="text-[#d2c4b3]/60 text-xs mt-0.5 break-words">{chapter.subtitle}</p>}
                     {(chapter.sloka_count ?? 0) > 0 && (
                       <p className="text-[#f2c377]/60 text-xs mt-1">{chapter.sloka_count} Slokas</p>
                     )}
@@ -519,12 +524,12 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       : -1;
 
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 max-w-md mx-auto">
-        <header className="flex items-center gap-3 px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl max-w-md mx-auto border-b border-[#4e4539]/20">
+      <div className="tablet-scripture min-h-screen bg-[#0A0A0A] text-[#e5e2e1] pb-32 tablet-page max-w-md mx-auto">
+        <header className="flex items-center gap-3 px-5 h-16 fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-xl tablet-page max-w-md mx-auto border-b border-[#4e4539]/20">
           <BackBtn onClick={handleBackToChapters} label={selectedScripture?.name ?? 'Chapters'} />
           <div className="flex-1 min-w-0">
             <p className="font-cinzel text-[#f2c377] font-bold text-sm truncate">{selectedChapter?.title}</p>
-            <p className="text-[#d2c4b3]/50 text-[10px]">Chapter {selectedChapter?.chapter_number}</p>
+            <p className="text-[#d2c4b3]/50 text-[length:var(--font-meta)]">Chapter {selectedChapter?.chapter_number}</p>
           </div>
         </header>
 
@@ -576,7 +581,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           )}
 
           {!loadingSlokas && !errorSlokas && (
-            <div className="space-y-2">
+            <div className="tablet-collection space-y-2">
               {slokas.map((sloka, idx) => {
                 const isBookmarkedSloka = bookmarks.includes(sloka.verse_id || sloka.id);
                 const audioSource = {
@@ -645,9 +650,9 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   };
 
   return (
-    <div className="scripture-cinematic min-h-screen bg-[#0E0E0E] text-[#e5e2e1] pb-36 max-w-lg mx-auto">
+    <div className="tablet-scripture scripture-cinematic min-h-screen bg-[#0E0E0E] text-[#e5e2e1] pb-36 tablet-page max-w-lg mx-auto">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 h-14 fixed top-0 left-0 right-0 z-50 bg-[#0e0e0e]/95 backdrop-blur-xl border-b border-[#4e4539]/20 max-w-lg mx-auto">
+      <header className="flex items-center justify-between px-4 h-14 fixed top-0 left-0 right-0 z-50 bg-[#0e0e0e]/95 backdrop-blur-xl border-b border-[#4e4539]/20 tablet-page max-w-lg mx-auto">
         <BackBtn onClick={handleBackToSlokas} label={selectedChapter?.title ?? 'Slokas'} />
 
         {/* Language selector */}
@@ -692,7 +697,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       <div className="pt-14 px-5">
         {/* Breadcrumb */}
         <div className="py-4 border-b border-[#4e4539]/20 mb-6">
-          <p className="text-[#d2c4b3]/40 text-[10px] font-cinzel uppercase tracking-widest mb-1">
+          <p className="text-[#d2c4b3]/40 text-[length:var(--font-meta)] font-cinzel uppercase tracking-widest mb-1">
             {selectedScripture?.name} · Chapter {selectedChapter?.chapter_number}
           </p>
           <div className="flex items-center justify-between">
@@ -780,7 +785,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       </div>
 
       {/* Prev / Next navigation */}
-      <div className="fixed bottom-20 left-0 right-0 z-40 max-w-lg mx-auto px-5">
+      <div className="fixed bottom-20 left-0 right-0 z-40 tablet-page max-w-lg mx-auto px-5">
         <div className="bg-[#1c1b1b]/90 backdrop-blur-xl border border-[#4e4539]/30 rounded-2xl px-4 py-2 flex items-center justify-between gap-3">
           <button
             onClick={() => { if (selectedSlokaIdx > 0) { slokaAudioPlayer.stop(); setSelectedSlokaIdx(i => i - 1); setVerseJson(null); } }}

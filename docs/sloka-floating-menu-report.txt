@@ -1,0 +1,67 @@
+﻿HARIVED FLOATING SLOKA MENU — IMPLEMENTATION REPORT
+
+Paths are relative to C:/Users/vishn/Desktop/Frelance/personal/Sanathana_app/app/sanatana.
+
+INSPECTED
+src/components/scriptures/SlokaContentMenu.tsx — existing shared selector; replaced in place, no duplicate hamburger.
+src/components/scriptures/slokaContentMenu.css — menu and shared content styles.
+src/components/scriptures/SlokaContent.tsx — all four content sections and seven-language selector.
+src/components/chant/ChantHomeSection.tsx — shared Library/Chanting Sloka reader, state, audio, references, bookmarks and progress.
+src/components/ScriptureReader.tsx — legacy reader inspected during route discovery.
+src/App.tsx — Library and Chanting entry points.
+src/components/chant/chantExperience.css — reader styling and general button rules.
+src/components/chant/chant.css — existing chanting styles.
+src/components/audio/CompactMiniPlayer.tsx and src/components/audio/music.css — compact music-player visual reference.
+src/components/TranslationAudioControl.tsx — translation playback and unmount cleanup.
+src/lib/scriptureLibrary.ts — published JSON parsing and language fallbacks.
+src/lib/customerAccessToken.ts, src/lib/api.ts, src/lib/phase2Features.ts — translation-audio test dependencies.
+src/index.css, src/tablet.css — global/responsive styling.
+tests/libraryScriptures.browser.mjs, tests/chantRedesign.browser.mjs, tests/chantReact.test.tsx — existing integration fixtures and tests.
+package.json and vite.config.ts — available validation commands and browser harness.
+
+MODIFIED
+src/components/scriptures/SlokaContentMenu.tsx
+src/components/scriptures/slokaContentMenu.css
+src/components/scriptures/SlokaContent.tsx
+ tests/libraryScriptures.browser.mjs
+
+CREATED
+No new application component or dependency.
+docs/sloka-floating-menu-report.txt — this report.
+task-sloka-floating-build.log
+task-sloka-floating-types.log
+task-sloka-floating-tests.log
+task-sloka-floating-browser.log
+artifacts/sloka-current-types.txt and artifacts/sloka-previous-types.txt — normalized TypeScript comparison.
+artifacts/library-scriptures/floating-debug.png — initial menu screenshot.
+Browser screenshots were generated/refreshed under artifacts/library-scriptures/ using {library|chant}-compact-{reference|lyrics|landscape}-{320|360|390|430|768|1024}.png.
+
+SHARED ARCHITECTURE AND INTEGRATION
+Both entry points already render ChantHomeSection and SlokaContentMenu. Replacing the existing selector integrates the floating menu into both without duplicating route, selection, loading, navigation or audio logic. The selected section still renders in the single existing reader area. There is no backdrop, modal, drawer or second content panel.
+
+INTERACTION
+The 44px button starts at bottom-left, 12px inside viewport safe-area boundaries. Pointer Events support mouse and touch, record the actual button rectangle and pointer offset, capture one active pointer, and use a 5px drag threshold. Position lives in refs and is applied with requestAnimationFrame/translate3d, avoiding React renders on every move. Release flushes pending movement. Pointer cancellation/lost capture clean up without toggling. Taps toggle on pointer release because mobile browsers can suppress compatibility clicks after dragging; subsequent pointer clicks do not toggle again. Keyboard-generated clicks retain native Enter/Space activation. Arrow keys reposition the button. Escape closes and restores button focus. Listeners, ResizeObserver and pending animation frames are cleaned up.
+
+ANIMATION AND POSITIONING
+Three CSS lines animate to/from X over 280ms. The compact rectangle expands/contracts from the button-facing origin over 300ms, interpolates its radius and reveals/fades its four options. Dragging adds scale and shadow. Reduced-motion rules make transitions effectively immediate.
+Measured menu/button dimensions, visualViewport dimensions/offsets and CSS safe-area insets determine position. The menu chooses left/right based on available room and above/below based on vertical room. On narrow screens it occupies the adjacent row. Resize and visual-viewport changes reclamp both elements. At 320px the menu is 296x58px; at larger tested widths it is 304x58px. All four options remain visible without a scrolling tab strip.
+
+CONTENT AND AUDIO
+Lyrics: existing DynamicVerse Sanskrit, transliteration and translation.
+Meaning: existing published meaning/translation fallback and explanation.
+Real-Life Example: existing language-specific published example, with the existing unavailable message when absent.
+Reference: selected scripture/chapter/sloka plus published source_title, source_reference, reference and existing key learnings.
+Data continues through scriptureLibrary.parseVersePayload and the existing reader loaders. No translations/examples were fabricated and no schema, R2, Supabase or JSON formats changed.
+TranslationAudioControl now remains mounted but hidden outside Meaning, preserving playback during section changes. Its existing sloka/language key and navigation cleanup remain. The app currently disables translation audio through phase2Features.sarvamTts; that flag was not changed. Tests enabled it only in fixtures with mocked authentication/audio responses.
+
+EXECUTED VALIDATION
+Production build: PASS (npm run build), including frontend and server bundle. Existing bundle-size warnings remain.
+Focused tests: 21 PASS, 0 FAIL across scriptureLibrary, slokaAudio, chantAudioManager and chantExperienceSettings.
+Browser integration: 12 PASS — Library and Chanting at 320, 360, 390, 430, 768 and 1024px, each also resized to 640x360 landscape.
+Browser assertions cover four visible tabs, bounds/no horizontal overflow, mouse and emulated touch drag/tap separation, directional positioning, keyboard movement/selection, Escape, all seven languages, published content/fallbacks, Sanskrit/transliteration, Sloka audio continuity, favourites, reading progress, next/previous Sloka and back navigation/unmount.
+Both 320px flows additionally verify translation audio continues when Meaning is hidden, keyboard reopening, normal open/close animation endpoints and reduced-motion duration.
+320px initial and tablet reference screenshots were visually inspected.
+TypeScript: NOT CLEAN. npm run lint reports 23 pre-existing diagnostics. Normalized diagnostics match the prior task-sloka-compact-types.log exactly; none are in the modified application files.
+
+LIMITATIONS / REMAINING ISSUES
+Physical Android hardware and real device safe-area behavior were not tested; touch verification used Chromium emulation. Content/audio integration used published-content-shaped fixtures and local audio, not live service credentials. Existing TypeScript errors remain outside this task. Translation audio remains disabled by its existing application flag. A user can deliberately drag a floating control over content; it can be repositioned or closed. No other feature-specific failure remained in the completed browser suite.

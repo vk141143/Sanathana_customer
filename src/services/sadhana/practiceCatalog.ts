@@ -52,6 +52,16 @@ export interface SadhanaPractice {
   archived_at: string | null;
 }
 
+export interface MeditationCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  icon_url: string | null;
+  cover_image_url: string | null;
+  display_order: number;
+}
+
 export interface PracticeRuntimeState {
   elapsedSeconds: number;
   repetitions: number;
@@ -89,6 +99,17 @@ export const PRACTICE_COLUMNS = [
   'display_order',
   'is_active',
   'archived_at',
+].join(',');
+
+export const MEDITATION_CATEGORY_COLUMNS = [
+  'id',
+  'name',
+  'slug',
+  'description',
+  'icon_url',
+  'cover_image_url',
+  'display_order',
+  'is_active',
 ].join(',');
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -152,12 +173,12 @@ export function normalizeSadhanaPractice(value: unknown): SadhanaPractice | null
     meditation_category_id: optionalString(row.meditation_category_id),
     meditation_type: ['guided', 'silent', 'breath_awareness', 'concentration', 'devotional'].includes(String(row.meditation_type))
       ? row.meditation_type as SadhanaPractice['meditation_type']
-      : 'guided',
-    default_duration_seconds: optionalNumber(row.default_duration_seconds) ?? 600,
+      : undefined,
+    default_duration_seconds: boundedInteger(row.default_duration_seconds, 60, 7200) ?? undefined,
     available_durations_seconds: Array.isArray(row.available_durations_seconds)
       ? row.available_durations_seconds.filter((duration): duration is number =>
         typeof duration === 'number' && Number.isInteger(duration) && duration >= 60 && duration <= 7200)
-      : [180, 300, 600, 900, 1200, 1800],
+      : [],
     requires_audio: row.requires_audio === true,
     has_ambient_audio: row.has_ambient_audio === true,
     has_bell: row.has_bell !== false,
@@ -382,3 +403,78 @@ export function fetchActiveMeditationPractices(query?: PracticeQuery): Promise<S
 }
 
 const activeCatalogRequests = new Map<PracticeQuery, Map<string, Promise<SadhanaPractice[]>>>();
+
+type MeditationCategoryQueryResult = {
+  data: unknown[] | null;
+  error: { code?: string; message: string; details?: string; hint?: string } | null;
+};
+type MeditationCategoryQuery = () => PromiseLike<MeditationCategoryQueryResult>;
+
+const defaultMeditationCategoryQuery: MeditationCategoryQuery = async () => {
+  const { supabase } = await import('../../lib/supabase');
+  return supabase
+    .from('meditation_categories')
+    .select(MEDITATION_CATEGORY_COLUMNS)
+    .eq('is_active', true)
+    .order('display_order', { ascending: true })
+    .order('name', { ascending: true });
+};
+
+function normalizeMeditationCategory(value: unknown): MeditationCategory | null {
+  const row = asRecord(value);
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.name !== 'string' ||
+    !row.name.trim() ||
+    typeof row.slug !== 'string' ||
+    row.is_active !== true
+  ) return null;
+
+  return {
+    id: row.id,
+    name: row.name.trim(),
+    slug: row.slug,
+    description: optionalString(row.description),
+    icon_url: optionalString(row.icon_url),
+    cover_image_url: optionalString(row.cover_image_url),
+    display_order: boundedInteger(row.display_order, 0, 1000000) ?? 0,
+  };
+}
+
+const activeMeditationCategoryRequests = new Map<MeditationCategoryQuery, Promise<MeditationCategory[]>>();
+
+export async function fetchActiveMeditationCategories(
+  query: MeditationCategoryQuery = defaultMeditationCategoryQuery,
+): Promise<MeditationCategory[]> {
+  const pending = activeMeditationCategoryRequests.get(query);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const { data, error } = await query();
+    if (error) {
+      console.error('Meditation category fetch failed:', {
+        operation: 'active Meditation categories',
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      throw new Error('Unable to load meditation categories. Please retry.');
+    }
+
+    const categories = (data ?? [])
+      .map(normalizeMeditationCategory)
+      .filter((category): category is MeditationCategory => category !== null);
+    return [...new Map(categories.map(category => [category.id, category])).values()]
+      .sort((left, right) => left.display_order - right.display_order ||
+        left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+  })();
+  activeMeditationCategoryRequests.set(query, request);
+  try {
+    return await request;
+  } finally {
+    if (activeMeditationCategoryRequests.get(query) === request) {
+      activeMeditationCategoryRequests.delete(query);
+    }
+  }
+}

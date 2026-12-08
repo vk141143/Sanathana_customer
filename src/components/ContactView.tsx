@@ -1,23 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Headphones } from 'lucide-react';
 import { TextWizard } from './journey/TextWizard';
-
-interface Ticket {
-  id: string;
-  title: string;
-  description: string;
-  status: 'Open' | 'In Progress' | 'Resolved' | 'Closed';
-  admin_reply: string | null;
-  user_name: string;
-  user_email: string;
-  created_at: string;
-  updated_at: string;
-}
+import {
+  createSupportTicket,
+  deleteSupportTicket,
+  listSupportTickets,
+  updateSupportTicket,
+  type SupportTicket,
+} from '../services/supportTickets';
 
 interface Props {
-  userEmail: string;
-  userName: string;
   onBack: () => void;
   embedded?: boolean;
 }
@@ -43,10 +35,12 @@ function fmtDate(iso: string) {
     ' · ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 }
 
-export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embedded = false }) => {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+export const ContactView: React.FC<Props> = ({ onBack, embedded = false }) => {
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [ticketsError, setTicketsError] = useState('');
+  const [ticketActionError, setTicketActionError] = useState('');
 
   // Form state
   const [title, setTitle] = useState('');
@@ -55,33 +49,30 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
   const [formSuccess, setFormSuccess] = useState(false);
 
   // View popup
-  const [viewTicket, setViewTicket] = useState<Ticket | null>(null);
+  const [viewTicket, setViewTicket] = useState<SupportTicket | null>(null);
 
   // Edit state
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const [deleteSaving, setDeleteSaving] = useState(false);
 
-  const fetchTickets = async () => {
-    if (!userEmail) return;
-    const { data } = await supabase
-      .from('support_tickets')
-      .select('*')
-      .eq('user_email', userEmail)
-      .order('created_at', { ascending: false });
-    setTickets((data as Ticket[]) ?? []);
-    setLoading(false);
-  };
+  const fetchTickets = useCallback(async () => {
+    setLoading(true);
+    try {
+      setTickets(await listSupportTickets());
+      setTicketsError('');
+    } catch (error) {
+      setTicketsError(error instanceof Error ? error.message : 'Support tickets could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchTickets();
-    const sub = supabase
-      .channel('tickets-user')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, fetchTickets)
-      .subscribe();
-    return () => { supabase.removeChannel(sub); };
-  }, [userEmail]);
+    void fetchTickets();
+  }, [fetchTickets]);
 
   // Keep viewTicket in sync with live data
   useEffect(() => {
@@ -96,41 +87,62 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
     if (!description.trim()) { setFormError('Please describe your issue.'); return; }
     setFormError('');
     setSubmitting(true);
-    const { error } = await supabase.from('support_tickets').insert({
-      title: title.trim(),
-      description: description.trim(),
-      user_email: userEmail,
-      user_name: userName,
-    });
-    setSubmitting(false);
-    if (error) { setFormError(error.message); return; }
-    setTitle('');
-    setDescription('');
-    setFormSuccess(true);
-    setTimeout(() => setFormSuccess(false), 3000);
-    fetchTickets();
+    try {
+      const ticket = await createSupportTicket(title.trim(), description.trim());
+      setTickets(previous => [ticket, ...previous]);
+      setTicketsError('');
+      setTitle('');
+      setDescription('');
+      setFormSuccess(true);
+      setTimeout(() => setFormSuccess(false), 3000);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Support ticket could not be submitted.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
-    await supabase.from('support_tickets').delete().eq('id', id);
-    setViewTicket(null);
-    fetchTickets();
+    if (deleteSaving) return;
+    setDeleteSaving(true);
+    setTicketActionError('');
+    try {
+      await deleteSupportTicket(id);
+      setTickets(previous => previous.filter(ticket => ticket.id !== id));
+      setTicketsError('');
+      setViewTicket(null);
+    } catch (error) {
+      setTicketActionError(error instanceof Error ? error.message : 'Support ticket could not be deleted.');
+    } finally {
+      setDeleteSaving(false);
+    }
   };
 
   const handleEditSave = async () => {
-    if (!viewTicket) return;
+    if (!viewTicket || editSaving) return;
+    if (!editTitle.trim() || !editDesc.trim()) {
+      setTicketActionError('Please enter a title and description.');
+      return;
+    }
     setEditSaving(true);
-    await supabase.from('support_tickets')
-      .update({ title: editTitle.trim(), description: editDesc.trim() })
-      .eq('id', viewTicket.id);
-    setEditSaving(false);
-    setEditing(false);
-    fetchTickets();
+    setTicketActionError('');
+    try {
+      const updated = await updateSupportTicket(viewTicket.id, editTitle.trim(), editDesc.trim());
+      setTickets(previous => previous.map(ticket => ticket.id === updated.id ? updated : ticket));
+      setTicketsError('');
+      setViewTicket(updated);
+      setEditing(false);
+    } catch (error) {
+      setTicketActionError(error instanceof Error ? error.message : 'Support ticket could not be updated.');
+    } finally {
+      setEditSaving(false);
+    }
   };
 
-  const openView = (ticket: Ticket) => {
+  const openView = (ticket: SupportTicket) => {
     setViewTicket(ticket);
     setEditing(false);
+    setTicketActionError('');
     setEditTitle(ticket.title);
     setEditDesc(ticket.description);
   };
@@ -140,7 +152,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
     : text;
 
   return (
-    <div className={embedded ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'fixed inset-0 z-[70] mx-auto flex max-w-lg flex-col overflow-hidden bg-[#0A0A0A]'}>
+    <div className={embedded ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'fixed inset-0 z-[70] mx-auto flex tablet-page max-w-lg flex-col overflow-hidden bg-[#0A0A0A]'}>
       {/* Header */}
       {embedded ? (
         <>
@@ -158,7 +170,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
               <Headphones className="h-6 w-6" strokeWidth={1.7} aria-hidden="true" />
             </span>
             <h1 className="mt-2 font-garamond text-xl font-semibold text-[#fff0cf]">{wizardText('Contact Us')}</h1>
-            <p className="mt-0.5 text-[11px] text-[#f1e0c3]/75">{wizardText("We're here to help you", 0.12)}</p>
+            <p className="mt-0.5 text-[length:var(--font-meta)] text-[#f1e0c3]/75">{wizardText("We're here to help you", 0.12)}</p>
           </div>
         </>
       ) : (
@@ -187,7 +199,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
           <p className="font-cinzel text-sm font-bold" style={{ color: gold }}>{wizardText('New Ticket', 0.18)}</p>
 
           <div className="space-y-1">
-            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Title', 0.24)}</label>
+            <label className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Title', 0.24)}</label>
             <input
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -198,7 +210,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Description', 0.3)}</label>
+            <label className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/50">{wizardText('Description', 0.3)}</label>
             <textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
@@ -233,7 +245,19 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
           )}
 
           {!loading && tickets.length === 0 && (
-            <p className="text-xs text-center py-8 text-[#d2c4b3]/40">{wizardText('No tickets raised yet.', 0.32)}</p>
+            ticketsError ? (
+              <div className="py-8 text-center">
+                <p role="alert" className="text-xs text-red-400">{ticketsError}</p>
+                <button type="button" onClick={() => void fetchTickets()} className="mt-3 text-xs text-[#f2c377] underline">
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-center py-8 text-[#d2c4b3]/40">{wizardText('No tickets raised yet.', 0.32)}</p>
+            )
+          )}
+          {!loading && tickets.length > 0 && ticketsError && (
+            <p role="alert" className="mb-3 text-center text-xs text-red-400">{ticketsError}</p>
           )}
 
           <div className="space-y-3">
@@ -242,16 +266,16 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
                 style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(242,195,119,0.1)' }}>
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <p className="text-sm font-medium text-[#e5e2e1] leading-tight flex-1">{wizardText(ticket.title, Math.min(0.3 + index * 0.06, 0.55))}</p>
-                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-widest"
+                  <span className="shrink-0 text-[length:var(--font-meta)] px-2 py-0.5 rounded-full font-bold uppercase tracking-widest"
                     style={{ background: STATUS_COLORS[ticket.status], color: STATUS_TEXT[ticket.status] }}>
                     {ticket.status}
                   </span>
                 </div>
                 <p className="text-xs text-[#d2c4b3]/50 line-clamp-2 mb-3">{wizardText(ticket.description, Math.min(0.36 + index * 0.06, 0.6))}</p>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[#d2c4b3]/35">{fmtDate(ticket.created_at)}</span>
+                  <span className="text-[length:var(--font-meta)] text-[#d2c4b3]/35">{fmtDate(ticket.created_at)}</span>
                   <button onClick={() => openView(ticket)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest transition-opacity active:opacity-70"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[length:var(--font-meta)] font-bold uppercase tracking-widest transition-opacity active:opacity-70"
                     style={{ background: 'rgba(242,195,119,0.1)', color: gold, border: '1px solid rgba(242,195,119,0.2)' }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
@@ -285,7 +309,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
                 {/* Edit toggle — only for Open tickets */}
                 {viewTicket.status === 'Open' && !editing && (
                   <button onClick={() => setEditing(true)}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[length:var(--font-meta)] font-bold uppercase tracking-widest"
                     style={{ background: 'rgba(242,195,119,0.1)', color: gold, border: '1px solid rgba(242,195,119,0.2)' }}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -295,9 +319,10 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
                 )}
                 {/* Delete */}
                 {viewTicket.status === 'Open' && (
-                  <button onClick={() => handleDelete(viewTicket.id)}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest"
-                    style={{ background: 'rgba(255,100,100,0.1)', color: '#ff6464', border: '1px solid rgba(255,100,100,0.2)' }}>
+                  <button onClick={() => void handleDelete(viewTicket.id)} disabled={deleteSaving}
+                    aria-label="Delete support ticket"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[length:var(--font-meta)] font-bold uppercase tracking-widest"
+                    style={{ background: 'rgba(255,100,100,0.1)', color: '#ff6464', border: '1px solid rgba(255,100,100,0.2)', opacity: deleteSaving ? 0.55 : 1 }}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6m4-6v6"/><path d="M9 6V4h6v2"/>
                     </svg>
@@ -317,7 +342,7 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
               {/* Status badge */}
               <div className="flex items-center gap-2">
-                <span className="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-widest"
+                <span className="text-[length:var(--font-meta)] px-2.5 py-1 rounded-full font-bold uppercase tracking-widest"
                   style={{ background: STATUS_COLORS[viewTicket.status], color: STATUS_TEXT[viewTicket.status] }}>
                   {viewTicket.status}
                 </span>
@@ -325,23 +350,23 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
 
               {/* Customer details */}
               <div className="rounded-xl px-4 py-3 space-y-1" style={{ background: 'rgba(242,195,119,0.04)', border: '1px solid rgba(242,195,119,0.1)' }}>
-                <p className="text-[10px] uppercase tracking-widest text-[#d2c4b3]/40 mb-2">Raised By</p>
+                <p className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/40 mb-2">Raised By</p>
                 <p className="text-sm text-[#e5e2e1]">{viewTicket.user_name}</p>
                 <p className="text-xs text-[#d2c4b3]/50">{viewTicket.user_email}</p>
-                <p className="text-[10px] text-[#d2c4b3]/35 mt-1">{fmtDate(viewTicket.created_at)}</p>
+                <p className="text-[length:var(--font-meta)] text-[#d2c4b3]/35 mt-1">{fmtDate(viewTicket.created_at)}</p>
               </div>
 
               {/* Title & Description — editable or read-only */}
               {editing ? (
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">Title</label>
+                    <label className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/50">Title</label>
                     <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
                       className="w-full rounded-xl px-4 py-3 text-sm text-[#e5e2e1] outline-none"
                       style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(242,195,119,0.2)' }} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] uppercase tracking-widest text-[#d2c4b3]/50">Description</label>
+                    <label className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/50">Description</label>
                     <textarea value={editDesc} onChange={e => setEditDesc(e.target.value)} rows={4}
                       className="w-full rounded-xl px-4 py-3 text-sm text-[#e5e2e1] outline-none resize-none"
                       style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(242,195,119,0.2)' }} />
@@ -362,22 +387,24 @@ export const ContactView: React.FC<Props> = ({ userEmail, userName, onBack, embe
               ) : (
                 <div className="space-y-3">
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-[#d2c4b3]/40 mb-1">Title</p>
+                    <p className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/40 mb-1">Title</p>
                     <p className="text-sm font-medium text-[#e5e2e1]">{viewTicket.title}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-[#d2c4b3]/40 mb-1">Description</p>
+                    <p className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#d2c4b3]/40 mb-1">Description</p>
                     <p className="text-sm text-[#d2c4b3]/80 leading-relaxed">{viewTicket.description}</p>
                   </div>
                 </div>
               )}
 
+              {ticketActionError && <p role="alert" className="text-xs text-red-400">{ticketActionError}</p>}
+
               {/* Admin Reply */}
               {viewTicket.admin_reply && (
                 <div className="rounded-xl px-4 py-3 space-y-1" style={{ background: 'rgba(100,220,130,0.06)', border: '1px solid rgba(100,220,130,0.2)' }}>
-                  <p className="text-[10px] uppercase tracking-widest mb-2" style={{ color: '#64dc82' }}>Admin Response</p>
+                  <p className="text-[length:var(--font-meta)] uppercase tracking-widest mb-2" style={{ color: '#64dc82' }}>Admin Response</p>
                   <p className="text-sm text-[#e5e2e1] leading-relaxed">{viewTicket.admin_reply}</p>
-                  <p className="text-[10px] text-[#d2c4b3]/35 mt-1">Updated {fmtDate(viewTicket.updated_at)}</p>
+                  <p className="text-[length:var(--font-meta)] text-[#d2c4b3]/35 mt-1">Updated {fmtDate(viewTicket.updated_at)}</p>
                 </div>
               )}
             </div>

@@ -1,0 +1,77 @@
+Harived portrait and readability implementation
+
+Native Android
+- MainActivity requests portrait in AndroidManifest.xml; covers the Capacitor WebView and its screens, dialogs, sheets and players across launches.
+- Added PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY for current target SDK 36 large-screen compatibility.
+- Preserved configChanges, launch mode, splash theme, permissions and system-bar configuration. No orientation plugin/dependency added.
+- MiniPlayer orientation listener only repositions the player; it does not request rotation and was preserved.
+- Verified both settings in the merged debug manifest.
+- Android policy may override orientation in device-specific/multi-window modes. The SDK 36 compatibility opt-out must be revisited when raising the target SDK.
+  Reference: https://developer.android.com/about/versions/16/behavior-changes-16
+
+Typography
+- Central rem-based tokens in src/index.css: metadata 13px, captions 14px, secondary 15px, body 16px, reading/base 17px at the default root size.
+- Tailwind xs/sm/base/lg/xl now use 14/16/17/19/22px with appropriate line heights.
+- Migrated small pixel/rem component CSS, font shorthands, inline React sizes and arbitrary Tailwind sizes to the shared tokens. Dynamic text receives the same styles.
+- Preserved dark/gold colors, artwork, existing decorative/large heading sizes, spacing tokens and icon-only bottom navigation.
+- Scripture: Sanskrit 23-29px responsive size; transliteration 16px; existing generous prose line height and wrapping retained. Chapter subtitles wrap instead of truncating.
+- Meditation: two category columns below 376px and content-driven card height prevent cramped longer titles.
+- Labels, notification text and progress activity metadata have sufficient line height.
+
+Validation
+- npm run build: PASS (frontend and server). Existing large-chunk warning remains.
+- npx cap copy android: PASS; final web assets copied into Android.
+- gradlew :app:assembleDebug --offline: PASS. Debug APK: android/app/build/outputs/apk/debug/app-debug.apk.
+- npm test: 170 passed, 1 failed. meditationNavigation.test.tsx expects an Open Sadhana item absent from Home's current navigation. No navigation logic was changed.
+- npm run lint: FAIL. Type errors include React key prop typing, unknown DOM/customer XP types and missing vitest declarations; see types.log. No typography-value errors reported.
+- Browser matrix: 13 screens at 320x740, 430x932 and 800x1280 rendered without horizontal document overflow (39 checks). Visual inspection of Home, chanting and meditation screenshots; fixed cramped meditation title discovered during inspection.
+- Browser fixtures use guest/available data and do not prove all authenticated content or every nested dialog/audio state. Notification session warnings are expected for the guest fixture.
+- Multilingual reader: PASS at all three widths. Opened Meaning for Sanskrit, Telugu, Hindi, English, Kannada, Malayalam and Tamil long-text fixtures; no runtime errors or horizontal overflow, and all seven prose areas wrap within their widths. Corrected meditation screenshot visually rechecked at 320px.
+- No Android device/emulator connected: physical rotation in both directions, restart and native dialog/player behavior still require device validation.
+
+Modified source files (relative to task-start workspace; unrelated existing edits retained)
+- src/index.css
+- src/components/gratitudeExperience.css
+- src/components/InnerFlameGateway.css
+- src/components/pravachanalu.css
+- src/components/SacredScroll.css
+- src/components/splash.css
+- src/components/audio/music.css
+- src/components/chant/chant.css
+- src/components/chant/chantExperience.css
+- src/components/journey/journey.css
+- src/components/meditation/meditation.css
+- src/components/sadhana/premium-progress-dashboard.css
+- src/components/sadhana/progress-dashboard.css
+- src/components/sadhana/sadhana.css
+- src/components/sadhana/unified-progress.css
+- src/components/AchievementsView.tsx
+- src/components/AddTaskModal.tsx
+- src/components/AuthView.tsx
+- src/components/ContactView.tsx
+- src/components/EmotionDetailView.tsx
+- src/components/ExploreView.tsx
+- src/components/FestivalDetailView.tsx
+- src/components/FestivalsListView.tsx
+- src/components/Header.tsx
+- src/components/HomeView.tsx
+- src/components/MeditationView.tsx
+- src/components/NotificationsView.tsx
+- src/components/ProfileView.tsx
+- src/components/SacredJourneyPath.tsx
+- src/components/SadhanaPracticesView.tsx
+- src/components/ScriptureReader.tsx
+- src/components/SlokaAudioControl.tsx
+- src/components/SplashModal.tsx
+- src/components/TempleMapView.tsx
+- src/components/TranslationAudioControl.tsx
+- src/components/healing/EmotionHealingPage.tsx
+- src/components/healing/HealingProgress.tsx
+- src/components/healing/OvercomeStep.tsx
+- src/components/pravachanalu/PravachanaPlayerScreen.tsx
+- src/components/pravachanalu/TrackListScreen.tsx
+- src/components/sadhana/SpiritualGrowthPanel.tsx
+- src/components/sadhana/UnifiedProgress.tsx
+- src/components/sadhana/XpProgressPanel.tsx
+- android/app/src/main/AndroidManifest.xml
+- tests/readability.browser.mjs

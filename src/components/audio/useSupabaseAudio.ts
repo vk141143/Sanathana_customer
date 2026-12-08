@@ -11,6 +11,7 @@ export interface SupabaseTrack {
   is_premium: boolean;
   audio_url: string;
   cover_url?: string;
+  has_source_info?: boolean;
   status: 'Active' | 'Draft';
 }
 
@@ -37,25 +38,31 @@ export function useSupabaseAudio() {
     const request = (async () => {
     setError(null);
     try {
-    const { data: albumData, error: albumErr } = await supabase
-      .from('albums')
-      .select('*')
-      .in('status', ['Public', 'Premium'])
-      .order('created_at', { ascending: false });
+    const [albumResult, trackResult, sourceTrackResult] = await Promise.all([
+      supabase.from('albums')
+        .select('id,title,artist,description,cover_url,status,track_count')
+        .in('status', ['Public', 'Premium'])
+        .order('created_at', { ascending: false }),
+      supabase.from('audio_tracks')
+        .select('id,title,artist,album_id,language,duration,is_premium,audio_url,status')
+        .eq('status', 'Active')
+        .order('created_at', { ascending: true }),
+      supabase.from('audio_tracks')
+        .select('id')
+        .eq('status', 'Active')
+        .or('source_youtube_url.not.is.null,source_channel_name.not.is.null,source_description.not.is.null'),
+    ]);
 
-    if (albumErr) throw albumErr;
+    if (albumResult.error) throw albumResult.error;
+    if (trackResult.error) throw trackResult.error;
+    if (sourceTrackResult.error) throw sourceTrackResult.error;
 
-    const { data: trackData, error: trackErr } = await supabase
-      .from('audio_tracks')
-      .select('*')
-      .eq('status', 'Active')
-      .order('created_at', { ascending: true });
-
-    if (trackErr) throw trackErr;
-
-    const albumsWithTracks = (albumData as SupabaseAlbum[]).map(album => ({
+    const sourceTrackIds = new Set((sourceTrackResult.data ?? []).map(track => track.id));
+    const albumsWithTracks = (albumResult.data as SupabaseAlbum[]).map(album => ({
       ...album,
-      tracks: (trackData as SupabaseTrack[]).filter(t => t.album_id === album.id),
+      tracks: (trackResult.data as SupabaseTrack[])
+        .filter(track => track.album_id === album.id)
+        .map(track => ({ ...track, has_source_info: sourceTrackIds.has(track.id) })),
     }));
 
     if (alive.current) setAlbums(albumsWithTracks);

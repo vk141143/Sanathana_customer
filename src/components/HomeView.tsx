@@ -4,8 +4,9 @@ import { cache } from '../lib/cache';
 import { publicContent } from '../lib/publicContentCache';
 import { ContentSkeleton } from './ContentSkeleton';
 import { supabase } from '../lib/supabase';
+import { countUnreadCustomerNotifications, listAllCustomerNotificationIds } from '../services/customerNotifications';
+import { startHomeNotificationRefresh } from '../lib/homeNotificationRefresh';
 const InnerFlameGateway = lazy(() => import('./InnerFlameGateway').then(m => ({ default: m.InnerFlameGateway })));
-const ChantHomeSection = lazy(() => import('./chant/ChantHomeSection').then(m => ({ default: m.ChantHomeSection })));
 import { HomeHeroSequence } from './HomeHeroSequence';
 import type { HomeRevealPhase } from '../lib/homeHeroSession';
 
@@ -23,8 +24,7 @@ interface HomeViewProps {
   streakDays: number;
   onTabChange: (tab: NavTab) => void;
   onOpenGratitudeModal: () => void;
-  onOpenChantingModal: () => void;
-  userEmail?: string;
+  onOpenChantingExperience: () => void;
   readingProgress?: { scripture_id: string; chapter_id: string; verse_number: number; language: string } | null;
   playInitialHeroAnimation: boolean;
   initialRevealPhase: HomeRevealPhase;
@@ -49,8 +49,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   streakDays,
   onTabChange,
   onOpenGratitudeModal,
-  onOpenChantingModal,
-  userEmail,
+  onOpenChantingExperience,
   readingProgress,
   playInitialHeroAnimation,
   initialRevealPhase,
@@ -58,7 +57,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onRevealComplete,
 }) => {
   const [runHeroAnimation] = useState(playInitialHeroAnimation);
-  const [revealPhase, setRevealPhase] = useState<HomeRevealPhase>(initialRevealPhase);
+  const [revealPhase, setRevealPhase] = useState<HomeRevealPhase>(
+    initialRevealPhase === 'pending' ? 'revealing' : initialRevealPhase
+  );
   const quoteKey = `home_quote_${new Date().toISOString().slice(0, 10)}`;
   const [dailyQuote, setDailyQuote] = useState<DailyQuote | null>(() => cache.get<DailyQuote>(quoteKey));
   const [quoteError, setQuoteError] = useState(false);
@@ -67,9 +68,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [continueReading, setContinueReading] = useState<ContinueReadingInfo | null>(null);
   const [showExplanationModal, setShowExplanationModal] = useState(false);
   const [heroBannerImage, setHeroBannerImage] = useState<string | null>(null);
-  const userIdRef = useRef<string | null>(null);
   const homeRevealed = revealPhase !== 'pending';
-  const revealCompletedRef = useRef(homeRevealed);
+  const revealCompletedRef = useRef(!playInitialHeroAnimation || initialRevealPhase === 'settled');
 
   useEffect(() => {
     if (runHeroAnimation) onHeroAnimationStarted();
@@ -101,19 +101,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     finally { setQuoteLoading(false); }
   }, []);
 
-  const fetchUnreadCount = useCallback(async (userId: string | null) => {
-    let query = supabase.from('notifications').select('id');
-    if (userId) {
-      query = query.or(`target_type.eq.all,target_user_ids.cs.{"${userId}"}`);
-    } else {
-      query = query.eq('target_type', 'all');
-    }
-    const { data } = await query;
-    if (!data) return;
-    const seen = getSeenIds();
-    setUnreadCount(data.filter((n: { id: string }) => !seen.has(n.id)).length);
-  }, []);
-
   useEffect(() => {
     // Decorative remote content cannot gate the bundled Krishna sequence.
     let active = true;
@@ -124,28 +111,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }).then(url => { if (active) setHeroBannerImage(url); }).catch(() => {});
 
     fetchQuote();
-    userIdRef.current = user.id ?? null;
-    void fetchUnreadCount(userIdRef.current);
-    const handleVisibility = () => { if (document.visibilityState === 'visible') fetchQuote(); };
+    const stopNotificationRefresh = startHomeNotificationRefresh(
+      () => countUnreadCustomerNotifications([...getSeenIds()]),
+      count => setUnreadCount(count),
+      error => console.error('[notifications] Unread count could not be refreshed:', error),
+    );
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchQuote();
+      }
+    };
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => { active = false; document.removeEventListener('visibilitychange', handleVisibility); };
-  }, [completeHomeReveal, fetchQuote, fetchUnreadCount, user.id]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('home-notif-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
-        const row = payload.new as { id: string; target_type: string; target_user_ids: string[] };
-        const userId = userIdRef.current;
-        const isForMe = row.target_type === 'all' || (userId && row.target_user_ids?.includes(userId));
-        if (isForMe) {
-          const seen = getSeenIds();
-          if (!seen.has(row.id)) setUnreadCount(c => c + 1);
-        }
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
+    return () => {
+      active = false;
+      stopNotificationRefresh();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [completeHomeReveal, fetchQuote, user.id]);
 
   useEffect(() => {
     if (!readingProgress?.scripture_id || !readingProgress?.chapter_id) {
@@ -172,7 +154,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const handleLotusAction = (id: string) => {
     switch (id) {
       case 'meditate': onTabChange('meditation'); break;
-      case 'chant': onOpenChantingModal(); break;
+      case 'chant': onOpenChantingExperience(); break;
       case 'gratitude': onOpenGratitudeModal(); break;
       case 'read': onTabChange('library'); break;
       case 'music': onTabChange('music'); break;
@@ -182,7 +164,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div
-      className="home-view min-h-screen bg-[#080604] text-[#e5e7eb] font-garamond pb-28 max-w-md mx-auto relative select-none overflow-x-hidden"
+      className="home-view min-h-screen bg-[#080604] text-[#e5e7eb] font-garamond pb-28 tablet-page max-w-md mx-auto relative select-none overflow-x-hidden"
       data-home-reveal={revealPhase}
     >
 
@@ -250,7 +232,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <span
               className="home-reveal-title font-cinzel font-bold tracking-[0.22em]"
               style={{
-                fontSize: 15,
+                fontSize: 'var(--font-body)',
                 background: 'linear-gradient(135deg, #f2c377 0%, #d4a85f 60%, #b98d28 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
@@ -269,7 +251,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </span>
             <span
               className="home-reveal-subtitle text-[#a6834d]/70 tracking-widest"
-              style={{ fontSize: 8, letterSpacing: '0.18em' }}
+              style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.18em' }}
             >
               YOUR JOURNEY WITHIN
             </span>
@@ -278,27 +260,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {/* Notification */}
           <button
             onClick={() => {
-              (async () => {
-                let userId = userIdRef.current;
-                if (!userId && userEmail) {
-                  const { data } = await supabase.from('users').select('id').eq('email', userEmail).maybeSingle();
-                  userId = data?.id ?? null;
-                }
-                let query = supabase.from('notifications').select('id');
-                if (userId) {
-                  query = query.or(`target_type.eq.all,target_user_ids.cs.{"${userId}"}`);
-                } else {
-                  query = query.eq('target_type', 'all');
-                }
-                const { data } = await query;
-                if (data) {
+              void (async () => {
+                try {
+                  const ids = await listAllCustomerNotificationIds();
                   const seen = getSeenIds();
-                  data.forEach((n: { id: string }) => seen.add(n.id));
+                  ids.forEach(id => seen.add(id));
                   localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
                   setUnreadCount(0);
+                } catch (error) {
+                  console.error('[notifications] Could not mark notifications as seen:', error);
+                } finally {
+                  onTabChange('notifications');
                 }
               })();
-              onTabChange('notifications');
             }}
             className="home-reveal-bell relative p-1 active:scale-90 transition-transform"
             style={{ color: '#d4a85f' }}
@@ -309,7 +283,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </svg>
             {unreadCount > 0 && (
               <span className="absolute top-0 right-0 min-w-[16px] h-[16px] bg-red-500 rounded-full flex items-center justify-center text-white font-bold"
-                style={{ fontSize: 9, padding: '0 3px' }}>
+                style={{ fontSize: 'var(--font-meta)', padding: '0 3px' }}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -317,7 +291,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </header>
 
         <Suspense fallback={null}><InnerFlameGateway onAction={handleLotusAction} revealPending={!homeRevealed} /></Suspense>
-        <Suspense fallback={null}><ChantHomeSection onOpen={onOpenChantingModal} /></Suspense>
       </section>
 
       {/* ── TODAY'S VERSE ─────────────────────────────────────────────────── */}
@@ -340,7 +313,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           <div className="px-6 py-5">
             <div className="flex items-center justify-between mb-4">
-              <span className="home-verse-label font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 9, letterSpacing: '0.2em' }}>
+              <span className="home-verse-label font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.2em' }}>
                 TODAY'S VERSE
               </span>
               <button
@@ -373,7 +346,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </p>
                   <div className="flex items-center justify-center gap-3 mt-4 mb-1">
                     <div className="h-px flex-1" style={{ background: 'linear-gradient(to right, transparent, rgba(212,168,95,0.3))' }} />
-                    <span className="text-[#a6834d]/70 font-cinzel" style={{ fontSize: 9, letterSpacing: '0.12em' }}>
+                    <span className="text-[#a6834d]/70 font-cinzel" style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.12em' }}>
                       {dailyQuote?.source || ''}
                     </span>
                     <div className="h-px flex-1" style={{ background: 'linear-gradient(to left, transparent, rgba(212,168,95,0.3))' }} />
@@ -381,7 +354,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <button
                     onClick={() => setShowExplanationModal(true)}
                     className="w-full flex items-center justify-center gap-2 mt-4 group"
-                    style={{ color: 'rgba(212,168,95,0.7)', fontSize: 10, letterSpacing: '0.16em' }}
+                    style={{ color: 'rgba(212,168,95,0.7)', fontSize: 'var(--font-meta)', letterSpacing: '0.16em' }}
                   >
                     <span className="font-cinzel group-hover:text-[#d4a85f] transition-colors">READ THE WISDOM</span>
                     <svg className="w-3 h-3 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
@@ -412,13 +385,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
         >
           <div className="px-5 pt-5 pb-4">
             <div className="flex items-center justify-between mb-4">
-              <span className="font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 9, letterSpacing: '0.2em' }}>
+              <span className="font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.2em' }}>
                 YOUR JOURNEY
               </span>
               <button
                 onClick={() => onTabChange('sadhana')}
                 className="font-cinzel text-[#d4a85f] flex items-center gap-1 active:scale-95 transition-transform"
-                style={{ fontSize: 9, letterSpacing: '0.14em' }}
+                style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.14em' }}
               >
                 CONTINUE SADHANA
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
@@ -433,7 +406,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <span className="font-cinzel text-[#d4a85f] font-bold" style={{ fontSize: 22 }}>
                   {streakDays > 0 ? `${Math.min(streakDays * 4, 100)}%` : '0%'}
                 </span>
-                <span className="text-white/30" style={{ fontSize: 10 }}>COMPLETE</span>
+                <span className="text-white/30" style={{ fontSize: 'var(--font-meta)' }}>COMPLETE</span>
               </div>
               <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
                 <div
@@ -456,7 +429,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 { label: 'Gratitude', done: false },
               ].map(item => (
                 <div key={item.label} className="flex items-center justify-between">
-                  <span className="text-white/50" style={{ fontSize: 12 }}>{item.label}</span>
+                  <span className="text-white/50" style={{ fontSize: 'var(--font-caption)' }}>{item.label}</span>
                   <div
                     className="flex items-center justify-center rounded-full"
                     style={{
@@ -489,10 +462,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           }}
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="font-cinzel text-white/40 tracking-widest" style={{ fontSize: 9, letterSpacing: '0.2em' }}>
+            <span className="font-cinzel text-white/40 tracking-widest" style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.2em' }}>
               CONTINUE READING
             </span>
-            <button onClick={() => onTabChange('library')} className="text-[#d4a85f]/60 font-cinzel" style={{ fontSize: 9 }}>
+            <button onClick={() => onTabChange('library')} className="text-[#d4a85f]/60 font-cinzel" style={{ fontSize: 'var(--font-meta)' }}>
               SEE ALL →
             </button>
           </div>
@@ -514,19 +487,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <div className="flex-1 px-4 py-3 flex flex-col justify-between">
               <div>
-                <p className="font-cinzel text-white/90 font-bold leading-tight" style={{ fontSize: 12 }}>
+                <p className="font-cinzel text-white/90 font-bold leading-tight" style={{ fontSize: 'var(--font-caption)' }}>
                   {continueReading.scriptureName}
                 </p>
-                <p className="text-white/40 mt-0.5" style={{ fontSize: 10 }}>
+                <p className="text-white/40 mt-0.5" style={{ fontSize: 'var(--font-meta)' }}>
                   Ch. {continueReading.chapterNumber} · {continueReading.chapterTitle}
                 </p>
               </div>
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-white/30" style={{ fontSize: 9 }}>
+                  <span className="text-white/30" style={{ fontSize: 'var(--font-meta)' }}>
                     {Math.round((continueReading.verseNumber / continueReading.slokaCount) * 100)}%
                   </span>
-                  <span className="font-cinzel text-[#d4a85f]" style={{ fontSize: 9 }}>RESUME →</span>
+                  <span className="font-cinzel text-[#d4a85f]" style={{ fontSize: 'var(--font-meta)' }}>RESUME →</span>
                 </div>
                 <div className="w-full h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
                   <div
@@ -552,7 +525,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         }}
       >
         <div className="px-5 mb-4">
-          <span className="font-cinzel text-white/40 tracking-widest" style={{ fontSize: 9, letterSpacing: '0.2em' }}>
+          <span className="font-cinzel text-white/40 tracking-widest" style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.2em' }}>
             DISCOVER
           </span>
         </div>
@@ -600,10 +573,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
             >
               <div className="h-px w-8 mb-2 rounded-full" style={{ background: card.accent, opacity: 0.5 }} />
-              <p className="font-cinzel font-bold text-left leading-tight" style={{ fontSize: 10, color: card.accent, letterSpacing: '0.1em' }}>
+              <p className="font-cinzel font-bold text-left leading-tight" style={{ fontSize: 'var(--font-meta)', color: card.accent, letterSpacing: '0.1em' }}>
                 {card.label}
               </p>
-              <p className="text-left mt-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>
+              <p className="text-left mt-0.5" style={{ fontSize: 'var(--font-meta)', color: 'rgba(255,255,255,0.35)' }}>
                 {card.sub}
               </p>
             </button>
@@ -611,50 +584,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* ── DAILY STREAK ──────────────────────────────────────────────────── */}
-      <section
-        className="home-reveal-hidden home-content-reveal home-daily-streak px-5 mt-4 mb-4"
-        aria-hidden={!homeRevealed}
-        ref={element => {
-          if (element) element.inert = !homeRevealed;
-        }}
-      >
-        <div
-          onClick={() => onTabChange('sadhana')}
-          className="flex items-center justify-between rounded-xl px-4 py-3 cursor-pointer active:scale-[0.99] transition-transform"
-          style={{
-            background: 'rgba(14,10,6,0.95)',
-            border: '1px solid rgba(212,168,95,0.08)',
-          }}
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center rounded-lg"
-              style={{ width: 36, height: 36, background: 'rgba(212,168,95,0.08)', border: '1px solid rgba(212,168,95,0.2)' }}>
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" style={{ color: '#d4a85f' }}>
-                <path d="M12 2C12 2 17 7 17 11C17 13.76 14.76 16 12 16C9.24 16 7 13.76 7 11C7 7 12 2 12 2Z"/>
-              </svg>
-            </div>
-            <div>
-              <p className="font-cinzel text-[#d4a85f] font-bold" style={{ fontSize: 12 }}>Daily Streak</p>
-              <p className="text-white/40" style={{ fontSize: 10 }}>{streakDays} Days Pure</p>
-            </div>
-          </div>
-          <span className="font-cinzel text-[#a6834d]" style={{ fontSize: 9, letterSpacing: '0.12em' }}>VIEW →</span>
-        </div>
-      </section>
-
       {/* ── EXPLANATION MODAL ─────────────────────────────────────────────── */}
       {showExplanationModal && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-5"
           style={{ background: 'rgba(0,0,0,0.88)', backdropFilter: 'blur(12px)' }}>
-          <div className="w-full max-w-sm rounded-2xl p-6 relative"
+          <div className="tablet-dialog w-full max-w-sm rounded-2xl p-6 relative"
             style={{ background: 'rgba(18,12,6,0.98)', border: '1px solid rgba(212,168,95,0.2)' }}>
             <div className="flex justify-between items-start mb-5">
               <div>
-                <span className="font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 9 }}>
+                <span className="font-cinzel text-[#a6834d] tracking-widest" style={{ fontSize: 'var(--font-meta)' }}>
                   {dailyQuote?.source || 'DAILY VERSE'}
                 </span>
-                <h3 className="font-cinzel text-[#d4a85f] font-bold mt-1" style={{ fontSize: 16 }}>
+                <h3 className="font-cinzel text-[#d4a85f] font-bold mt-1" style={{ fontSize: 'var(--font-reading)' }}>
                   {dailyQuote?.title || ''}
                 </h3>
               </div>
@@ -670,7 +611,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               onClick={() => { setShowExplanationModal(false); onTabChange('library'); }}
               className="w-full py-3 rounded-xl font-cinzel font-bold text-[#0d0804] tracking-widest"
-              style={{ fontSize: 10, background: 'linear-gradient(135deg, #d4a85f, #b98d28)' }}
+              style={{ fontSize: 'var(--font-meta)', background: 'linear-gradient(135deg, #d4a85f, #b98d28)' }}
             >
               OPEN FULL CHAPTER
             </button>

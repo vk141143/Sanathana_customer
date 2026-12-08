@@ -30,6 +30,7 @@ function makeDependencies(
   return {
     cache,
     dependencies: {
+      enabled: true,
       verifyIdToken: async token => {
         if (token !== 'valid-token') throw new Error('Invalid token');
         return 'customer-1';
@@ -84,6 +85,21 @@ test('Netlify function returns authenticated translation audio as WAV', async ()
   assert.equal(spokenText, 'తెలుగు అనువాదం');
   assert.equal(spokenLanguage, 'te-IN');
   assert.equal(cache.size, 1);
+});
+
+test('Netlify function keeps Phase 2 audio disabled without authenticating or generating', async () => {
+  let generated = false;
+  const { dependencies } = makeDependencies({
+    enabled: false,
+    verifyIdToken: async () => { throw new Error('Authentication must not run while disabled.'); },
+    generateAudio: async () => { generated = true; return Buffer.from('audio'); },
+  });
+  const handler = createNetlifyTranslationAudioHandler(dependencies);
+  const response = await handler(authenticatedEvent({ slokaId: 'sloka-1', language: 'en' }));
+
+  assert.equal(response.statusCode, 503);
+  assert.match(response.body, /unavailable in this release/);
+  assert.equal(generated, false);
 });
 
 test('Netlify function rejects missing and invalid Firebase tokens', async () => {

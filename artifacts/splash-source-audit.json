@@ -1,0 +1,124 @@
+{
+  "public\\splash_screen\\frame_001.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "b7f3b1c26b63cea0b7bc470e6d40a894b6d2296d88ea2b08cd88335b3ada8c1e"
+  },
+  "public\\splash_screen\\frame_002.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "548978d5432314986cb84dc800a3754bdab635bae5f069dd69b9039b45777b05"
+  },
+  "public\\splash_screen\\frame_003.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "ea03c58791261ac8e03ff16cf4d18bcd52ce6b6409db4c519caa0c94b90c2418"
+  },
+  "public\\splash_screen\\frame_004.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "a9e8f6c1cb828b6d447fc067e38e498670ff20ffbda5419408d5242998362cab"
+  },
+  "public\\splash_screen\\frame_005.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "6345f898995a33ea9a3cc94f3e0e9b6a14fab403cb18693ed3ac8bff593b467b"
+  },
+  "public\\splash_screen\\frame_006.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "0445d348421b4befc035170de27584fef944dcfd3d87489197873c02aeeea88d"
+  },
+  "public\\splash_screen\\frame_007.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "1e663c9355bad1e84cc3ea427d350d8888711064daac3a290d8a2ad181416a8b"
+  },
+  "public\\splash_screen\\frame_008.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "737a9aea13ea927d0457c8680071ace8518e001bae2891d4276a7770887669dc"
+  },
+  "public\\splash_screen\\frame_009.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "00dab0b622215ac793de1af1dd716c19107d9e4decd564a6998da70f0c0f83e5"
+  },
+  "public\\splash_screen\\frame_010.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "a5a0405b4bbc9b754253aec95d648de38f6e11b4c5dfa20a6fb386688c8b9ccf"
+  },
+  "public\\splash_screen\\frame_011.jpg": {
+    "size": [
+      941,
+      1671
+    ],
+    "sha256": "225fb621e13599d8c0f762c62e6fc0d09b4b79bbd9de28e1b0b0df799bfe0473"
+  },
+  "public\\splash_screen\\frame_012.jpg": {
+    "size": [
+      941,
+      1671
+    ],
+    "sha256": "760e09976ef1d71da8470b62cbc0f1c602bb38f4e8344cf06075a01421abd147"
+  },
+  "public\\splash_screen\\frame_013.jpg": {
+    "size": [
+      941,
+      1670
+    ],
+    "sha256": "db1aa61f80a7637546d105eefe63e8a5fefd4fb1cd47aea7849eb2d312321901"
+  },
+  "public\\splash_screen\\frame_014.jpg": {
+    "size": [
+      941,
+      1670
+    ],
+    "sha256": "91e1fe3e6ef3326540314556a1510d95c87c7264e74bcda49607b20b98c6f481"
+  },
+  "public\\splash_screen\\frame_015.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "130fa2bd4a3ccc43187ba76b085268ad2b50f4c07dc04d07061c077d18b11189"
+  },
+  "public\\splash_screen\\frame_016.jpg": {
+    "size": [
+      941,
+      1671
+    ],
+    "sha256": "c3b1bdd97a3cfceda3ac50e82a908ac45d63a766fc07d741ff9b3ef089cd5a90"
+  },
+  "public\\splash_screen\\frame_017.jpg": {
+    "size": [
+      941,
+      1672
+    ],
+    "sha256": "d2f3c1673f8f6a98adcc14000401c7251d205b246d69768343eafe6d01ca2f9d"
+  },
+  "public/splash_screen/lotuswithbg.png": {
+    "sha256": "4283bfac605e29649bf63cb206fa2d56c735d3f5538934a10141f1b79d39555d"
+  }
+}

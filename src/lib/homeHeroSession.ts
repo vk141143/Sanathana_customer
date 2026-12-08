@@ -25,7 +25,7 @@ export function homeHeroSessionReducer(
     case 'authenticated':
       return {
         animationPending: true,
-        revealPhase: action.reducedMotion ? 'settled' : 'pending',
+        revealPhase: action.reducedMotion ? 'settled' : 'revealing',
       };
     case 'animation-started':
       return { ...state, animationPending: false };

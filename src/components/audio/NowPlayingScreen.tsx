@@ -1,15 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ChevronDown, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Heart } from 'lucide-react';
+import { ChevronDown, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Heart, Info } from 'lucide-react';
 import { PlayerState, fmtSec } from './useAudioPlayer';
 import { AlbumArtwork, MusicTextWizard, TempleOutline } from './musicUi';
 interface Props {
   isFavourite: boolean; onToggleFavourite: () => void; saveError?: string | null;
+  showFavourite?: boolean;
+  onOpenSourceInfo: (trackId: string) => void;
   playerState: PlayerState; onTogglePlay: () => void; onNext: () => void; onPrev: () => void;
   onSeek: (sec: number) => void; onToggleShuffle: () => void; onToggleRepeat: () => void; onMinimise: () => void;
   animateEntrance: boolean; animateTrack: boolean; categoryContext: boolean;
 }
-export const NowPlayingScreen: React.FC<Props> = ({ isFavourite, onToggleFavourite, saveError, playerState, onTogglePlay, onNext, onPrev, onSeek, onToggleShuffle, onToggleRepeat, onMinimise, animateEntrance, animateTrack, categoryContext }) => {
+export const NowPlayingScreen: React.FC<Props> = ({ isFavourite, onToggleFavourite, saveError, showFavourite = true, onOpenSourceInfo, playerState, onTogglePlay, onNext, onPrev, onSeek, onToggleShuffle, onToggleRepeat, onMinimise, animateEntrance, animateTrack, categoryContext }) => {
   const { album, track, isPlaying, currentSec, durationSec, isShuffle, isRepeat } = playerState;
   const dialog = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
@@ -45,7 +47,10 @@ export const NowPlayingScreen: React.FC<Props> = ({ isFavourite, onToggleFavouri
         <h1><MusicTextWizard text={track.title} animate={animateCurrentTrack} /></h1>
         <p className="music-muted"><MusicTextWizard text={album.description || track.artist || album.artist || 'Devotional music'} animate={animateCurrentTrack} /></p>
       </div>
-      <button className="music-icon music-favourite" aria-label={isFavourite ? 'Remove from favourites on this device' : 'Save to favourites on this device'} aria-pressed={isFavourite} onClick={onToggleFavourite}><Heart size={23} fill={isFavourite ? 'currentColor' : 'none'} /></button>
+      <div className="music-player-track-actions">
+        {track.has_source_info && <button className="music-icon music-source-info-trigger" type="button" aria-label={`Source information for ${track.title}`} onClick={() => onOpenSourceInfo(track.id)}><Info size={19} /></button>}
+        {showFavourite && <button className="music-icon music-favourite" aria-label={isFavourite ? 'Remove from favourites on this device' : 'Save to favourites on this device'} aria-pressed={isFavourite} onClick={onToggleFavourite}><Heart size={23} fill={isFavourite ? 'currentColor' : 'none'} /></button>}
+      </div>
     </motion.div>
     {saveError && <p className="music-playback-error" role="alert">{saveError}</p>}
     <motion.div className="music-timeline" data-playing={isPlaying} aria-hidden="true" initial={animateCurrentTrack && !reducedMotion ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: .35, delay: .16 }}>

@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { createPracticeChantCatalogue, CHANT_PRACTICE_COLUMNS, normalizeChantPractice, practiceChantContent, practiceChantCounter, practiceChantMedia } from '../src/lib/practiceChantCatalog';
+import { createPracticeChantCatalogue, CHANT_PRACTICE_COLUMNS, normalizeChantPractice, practiceChantContent, practiceChantCounter, practiceChantMeaningContent, practiceChantMedia } from '../src/lib/practiceChantCatalog';
 import { PRACTICE_COLUMNS } from '../src/services/sadhana/practiceCatalog';
 
 // Independent schema contract supplied by the database owner, not derived from the SELECT.
@@ -14,7 +14,7 @@ const japa = {
   },
 };
 const mantra={...japa,id:'11111111-1111-4111-8111-111111111111',name:'Active Mantra',category:'mantra'};
-function catalogue(rows:Record<string,unknown>[], failFirst=false) {
+function catalogue(rows:Record<string,unknown>[], failFirst=false, category?:'mantra') {
   let calls=0;
   const client=createClient('https://schema-test.supabase.co','test-anon-key',{auth:{persistSession:false},global:{fetch:async(input)=>{
     calls++; const url=new URL(String(input));
@@ -23,12 +23,13 @@ function catalogue(rows:Record<string,unknown>[], failFirst=false) {
     for(const key of url.searchParams.keys()) if(!['select','order','offset','limit'].includes(key)) assert.ok(columns.has(key),`Unknown filter ${key}`);
     for(const order of url.searchParams.get('order')!.split(',')) assert.ok(columns.has(order.split('.')[0]));
     if(invalid||failFirst&&calls===1)return new Response(JSON.stringify({code:'42703',message:`column ${invalid??'missing'} does not exist`,details:'schema mismatch',hint:'check selection'}),{status:400,headers:{'Content-Type':'application/json'}});
-    assert.equal(url.searchParams.get('is_active'),'eq.true');assert.equal(url.searchParams.get('archived_at'),'is.null');assert.equal(url.searchParams.get('category'),'in.(mantra,japa)');
+    assert.equal(url.searchParams.get('is_active'),'eq.true');assert.equal(url.searchParams.get('archived_at'),'is.null');
+    assert.equal(url.searchParams.get('category'),category?'eq.mantra':'in.(mantra,japa)');
     assert.equal(url.searchParams.get('order'),'display_order.asc,name.asc,id.asc');
-    const data=rows.filter(row=>row.is_active===true&&row.archived_at===null&&['japa','mantra'].includes(String(row.category)));
+    const data=rows.filter(row=>row.is_active===true&&row.archived_at===null&&(category?row.category===category:['japa','mantra'].includes(String(row.category))));
     return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
   }}});
-  return createPracticeChantCatalogue(client);
+  return createPracticeChantCatalogue(client,category);
 }
 test('shared and Japa selections contain only confirmed sadhana_practices columns',()=>{
   for(const selection of [PRACTICE_COLUMNS,CHANT_PRACTICE_COLUMNS]) for(const column of selection.split(',')) assert.ok(columns.has(column),column);
@@ -38,6 +39,9 @@ test('actual Supabase query retrieves active Japa and Mantra separately and toge
     const result=await catalogue([...rows,{...japa,is_active:false},{...japa,archived_at:'2026-01-01'},{...japa,category:'meditation'}]).list();
     assert.deepEqual(result.map(row=>row.id),rows.map(row=>row.id));
   }
+});
+test('Mantra catalogue uses the exact category filter and excludes active Japa records',async()=>{
+  assert.deepEqual((await catalogue([mantra,japa],false,'mantra').list()).map(row=>row.id),[mantra.id]);
 });
 test('confirmed Hare Krishna record shape retains duration, 108-count preset, six translations and optional media safety',()=>{
   const practice=normalizeChantPractice(japa)!;
@@ -53,12 +57,34 @@ test('confirmed Hare Krishna record shape retains duration, 108-count preset, si
   assert.deepEqual(practiceChantMedia(practice),[]);
   for(const config of [null,[],false,'invalid'])assert.deepEqual(normalizeChantPractice({...japa,category_config:config})?.category_config,{});
 });
+test('Meaning-tab translation lookup uses only the selected saved language and English base fields',()=>{
+  const practice=normalizeChantPractice(japa)!;
+  for(const language of ['en','te','hi','kn','ta','ml']){
+    assert.deepEqual(practiceChantMeaningContent(practice,language),{
+      meaning:`${language} meaning`,instructions:`${language} instructions`,
+    });
+  }
+  assert.equal(practiceChantContent(practice,'ml').originalText,'Fixture source text');
+  assert.equal(practiceChantCounter(practice).target,108);
+  const englishOnly=normalizeChantPractice({...japa,instructions:'English base instructions',
+    category_config:{meaning:'English base meaning',localized_content:{}}})!;
+  assert.deepEqual(practiceChantMeaningContent(englishOnly,'en'),{
+    meaning:'English base meaning',instructions:'English base instructions',
+  });
+  for(const language of ['te','hi','kn','ta','ml','fr']){
+    assert.deepEqual(practiceChantMeaningContent(englishOnly,language),{meaning:null,instructions:null});
+  }
+  const partial=normalizeChantPractice({...japa,category_config:{
+    localized_content:{te:{meaning:' తెలుగు meaning '}},
+  }})!;
+  assert.deepEqual(practiceChantMeaningContent(partial,'te-IN'),{meaning:' తెలుగు meaning ',instructions:null});
+});
 test('Supabase errors include diagnostics and rejected loads can be retried',async()=>{
-  const original=console.warn,logs:unknown[][]=[];console.warn=(...args)=>logs.push(args);
+  const original=console.error,logs:unknown[][]=[];console.error=(...args)=>logs.push(args);
   try {
     const service=catalogue([japa],true);
     await assert.rejects(service.list(),/Unable to load mantra and Japa practices/);
     assert.deepEqual(logs[0][1],{operation:'active mantra/japa list',code:'42703',message:'column missing does not exist',details:'schema mismatch',hint:'check selection'});
     assert.equal((await service.list())[0].id,japa.id);
-  } finally {console.warn=original;}
+  } finally {console.error=original;}
 });

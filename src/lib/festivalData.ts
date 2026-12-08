@@ -10,7 +10,7 @@ import type {
 } from '../types';
 
 export const FESTIVAL_COLUMNS =
-  'id,name,alternate_name,slug,festival_type,short_description,primary_deity,associated_deities,tradition,status,is_active,cover_media_id,created_at,updated_at';
+  'id,name,alternate_name,slug,festival_type,short_description,primary_deity,associated_deities,tradition,status,is_active,cover_media_id,banner_url,created_at,updated_at';
 export const OCCURRENCE_COLUMNS =
   'id,festival_id,year,festival_date,tithi_name,paksha,nakshatra_name,yoga_name,shubha_muhurta_start,shubha_muhurta_end,puja_time_start,puja_time_end,rahu_kalam_start,rahu_kalam_end,yamagandam_start,yamagandam_end,gulika_kalam_start,gulika_kalam_end,fasting_enabled,fasting_type,parana_required,parana_time,fasting_rules,custom_timings,status';
 export const CONTENT_COLUMNS =
@@ -31,17 +31,33 @@ function logQueryError(operation: string, error: unknown): void {
     ? {
         code: 'code' in error ? error.code : undefined,
         message: 'message' in error ? error.message : undefined,
-        details: 'details' in error ? error.details : undefined,
-        hint: 'hint' in error ? error.hint : undefined,
       }
     : error;
   console.error(`[festivals] ${operation} failed; verify Supabase grants and RLS policies.`, details);
+}
+
+function logQuerySuccess(operation: string, rowCount: number, related: Record<string, boolean> = {}): void {
+  if (typeof import.meta.env === 'undefined' || !import.meta.env.DEV) return;
+  console.info(`[festivals] ${operation} succeeded.`, { rowCount, ...related });
 }
 
 function throwOnError(operation: string, error: unknown): void {
   if (!error) return;
   logQueryError(operation, error);
   throw error instanceof Error ? error : new Error(`Failed to ${operation}.`);
+}
+
+async function optionalRows<T>(query: () => any, operation: string): Promise<T[]> {
+  try {
+    const rows = await allRows<T>(query, operation);
+    logQuerySuccess(operation, rows.length);
+    return rows;
+  } catch (error) {
+    if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) {
+      console.warn(`[festivals] Optional data unavailable; continuing without ${operation}.`);
+    }
+    return [];
+  }
 }
 
 export function hasActiveVisibilityWindow(settings: FestivalSettings | null, today: string): boolean {
@@ -112,12 +128,14 @@ export function mapFestivalListData(
   occurrences: FestivalOccurrence[],
   media: FestivalMedia[],
   settings: FestivalSettings[],
-  year: number,
   today: string,
 ): FestivalListItem[] {
   const occurrenceByFestival = new Map<string, FestivalOccurrence>();
-  for (const occurrence of occurrences) {
-    if (occurrence.status === 'published' && occurrence.year === year) {
+  const upcomingOccurrences = occurrences
+    .filter(occurrence => occurrence.status === 'published' && occurrence.festival_date >= today)
+    .sort((a, b) => a.festival_date.localeCompare(b.festival_date));
+  for (const occurrence of upcomingOccurrences) {
+    if (!occurrenceByFestival.has(occurrence.festival_id)) {
       occurrenceByFestival.set(occurrence.festival_id, occurrence);
     }
   }
@@ -133,10 +151,10 @@ export function mapFestivalListData(
     .filter(festival => festival.status === 'Published' && festival.is_active)
     .map(festival => {
       const festivalSettings = settingsByFestival.get(festival.id) ?? null;
-      if (festivalSettings && !hasActiveVisibilityWindow(festivalSettings, today)) return null;
       const occurrence = occurrenceByFestival.get(festival.id) ?? null;
+      if (!occurrence) return null;
       const festivalMedia = (byFestival.get(festival.id) ?? []).filter(item =>
-        item.occurrence_id === null || item.occurrence_id === occurrence?.id
+        item.occurrence_id === null || item.occurrence_id === occurrence.id
       );
       return {
         ...festival,
@@ -150,7 +168,14 @@ export function mapFestivalListData(
 }
 
 function currentDate(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 export function currentFestivalYear(): number {
@@ -259,24 +284,31 @@ export function homeFestivalItems(rows: FestivalListItem[], today = currentDate(
     .sort((a, b) => (b.settings?.priority ?? 0) - (a.settings?.priority ?? 0) || compareOccurrenceDate(a, b));
 }
 
-export async function fetchFestivalList(client: FestivalClient, year = currentFestivalYear()): Promise<FestivalListItem[]> {
+export async function fetchFestivalList(client: FestivalClient, today = currentDate()): Promise<FestivalListItem[]> {
   const festivals = await allRows<Festival>(() => client.from('festivals').select(FESTIVAL_COLUMNS)
     .eq('status', 'Published').eq('is_active', true).order('id'), 'load published festivals');
   const visible = festivals.filter(row => row.status === 'Published' && row.is_active);
+  logQuerySuccess('load published festivals', visible.length);
   const occurrences: FestivalOccurrence[] = [], media: FestivalMedia[] = [], settings: FestivalSettings[] = [];
   for (let offset = 0; offset < visible.length; offset += 100) {
     const ids = visible.slice(offset, offset + 100).map(row => row.id);
     const [o, m, s] = await Promise.all([
       allRows<FestivalOccurrence>(() => client.from('festival_occurrences').select(OCCURRENCE_COLUMNS).in('festival_id', ids)
-        .eq('year', year).eq('status', 'published').order('id'), 'load published occurrences'),
-      allRows<FestivalMedia>(() => client.from('festival_media').select(MEDIA_COLUMNS).in('festival_id', ids)
+        .eq('status', 'published').gte('festival_date', today).order('festival_date', { ascending: true }), 'load published upcoming occurrences'),
+      optionalRows<FestivalMedia>(() => client.from('festival_media').select(MEDIA_COLUMNS).in('festival_id', ids)
         .in('media_type', FESTIVAL_MEDIA_TYPES).order('id'), 'load festival media'),
-      allRows<FestivalSettings>(() => client.from('festival_settings').select(SETTINGS_COLUMNS).in('festival_id', ids)
+      optionalRows<FestivalSettings>(() => client.from('festival_settings').select(SETTINGS_COLUMNS).in('festival_id', ids)
         .order('festival_id'), 'load festival settings'),
     ]);
     occurrences.push(...o); media.push(...m); settings.push(...s);
   }
-  return mapFestivalListData(visible, occurrences, media, settings, year, currentDate());
+  logQuerySuccess('load published upcoming occurrences', occurrences.length);
+  const items = mapFestivalListData(visible, occurrences, media, settings, today);
+  logQuerySuccess('build upcoming festival cards', items.length, {
+    mediaReturned: media.length > 0,
+    settingsReturned: settings.length > 0,
+  });
+  return items;
 }
 
 export async function fetchFestivalDetail(festivalId: string, client: FestivalClient,
@@ -284,21 +316,28 @@ export async function fetchFestivalDetail(festivalId: string, client: FestivalCl
   const { data: festival, error } = await client.from('festivals').select(FESTIVAL_COLUMNS)
     .eq('id', festivalId).eq('status', 'Published').eq('is_active', true).maybeSingle();
   throwOnError('load published festival', error);
+  logQuerySuccess('load published festival', festival ? 1 : 0);
   if (!festival || festival.status !== 'Published' || !festival.is_active) return null;
   const occurrences = await allRows<FestivalOccurrence>(() => client.from('festival_occurrences').select(OCCURRENCE_COLUMNS)
     .eq('festival_id', festivalId).eq('status', 'published').order('id'), 'load published occurrences');
+  logQuerySuccess('load published occurrences', occurrences.length);
   const occurrence = requestedOccurrenceId
     ? occurrences.find(row => row.id === requestedOccurrenceId && row.status === 'published') ?? null
     : selectRelevantOccurrence(occurrences, year);
   if (requestedOccurrenceId && !occurrence) return null;
   const [contentRows, mediaRows, settingsRows] = await Promise.all([
-    allRows<FestivalContent>(() => client.from('festival_content').select(CONTENT_COLUMNS).eq('festival_id', festivalId).order('id'), 'load festival content'),
-    allRows<FestivalMedia>(() => client.from('festival_media').select(MEDIA_COLUMNS).eq('festival_id', festivalId)
+    optionalRows<FestivalContent>(() => client.from('festival_content').select(CONTENT_COLUMNS).eq('festival_id', festivalId).order('id'), 'load festival content'),
+    optionalRows<FestivalMedia>(() => client.from('festival_media').select(MEDIA_COLUMNS).eq('festival_id', festivalId)
       .in('media_type', FESTIVAL_MEDIA_TYPES).order('id'), 'load festival media'),
-    allRows<FestivalSettings>(() => client.from('festival_settings').select(SETTINGS_COLUMNS).eq('festival_id', festivalId).order('festival_id'), 'load festival settings'),
+    optionalRows<FestivalSettings>(() => client.from('festival_settings').select(SETTINGS_COLUMNS).eq('festival_id', festivalId).order('festival_id'), 'load festival settings'),
   ]);
   const media = mediaRows.filter(item => item.occurrence_id === null || item.occurrence_id === occurrence?.id)
     .sort((a, b) => (a.sort_order ?? a.display_order ?? 0) - (b.sort_order ?? b.display_order ?? 0) || a.id.localeCompare(b.id));
+  logQuerySuccess('load festival related data', contentRows.length + mediaRows.length + settingsRows.length, {
+    contentReturned: contentRows.length > 0,
+    mediaReturned: mediaRows.length > 0,
+    settingsReturned: settingsRows.length > 0,
+  });
   return { ...festival, occurrence, content: selectFestivalContent(contentRows, occurrence?.id ?? null),
     media, settings: settingsRows[0] ?? null, coverMedia: selectFestivalCover(festival, media) };
 }

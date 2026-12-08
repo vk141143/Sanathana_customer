@@ -4,6 +4,7 @@ import type { practiceChantCatalogue } from '../../lib/practiceChant';
 import { getPracticeTarget } from '../../services/sadhana/practiceCatalog';
 import { usePracticeChants } from './usePracticeChants';
 import { JapaMalaVisualization } from '../sadhana/JapaMalaVisualization';
+import { useAndroidBackHandler } from '../../lib/androidBack';
 export interface ChantExperienceProps { onClose:()=>void; onComplete:(count:number)=>void; preferredLanguage?:string }
 export interface ChantExperienceServices { practices:Pick<typeof practiceChantCatalogue,'list'> }
 export function ChantExperienceContent({onClose,onComplete,preferredLanguage='en',services}:ChantExperienceProps & {services:ChantExperienceServices}) {
@@ -16,6 +17,7 @@ export function ChantExperienceContent({onClose,onComplete,preferredLanguage='en
  useEffect(()=>{const prior=document.body.style.overflow,focused=document.activeElement as HTMLElement|null;document.body.style.overflow='hidden';dialogRef.current?.querySelector('button')?.focus();return()=>{document.body.style.overflow=prior;focused?.focus();};},[]);
  function openPractice(practice:ChantPractice){setSelectedPractice(practice);setPracticeCount(0);setPracticeStarted(false);setPracticeCompleted(false);setFailedPracticeAudio(null);}
  function back(){if(selectedPractice){setSelectedPractice(null);setPracticeStarted(false);}else onClose();}
+ useAndroidBackHandler(()=>{back();return true;},true,900);
  const practicePresentation=selectedPractice?practiceChantContent(selectedPractice,preferredLanguage):null;
  const practiceCounter=selectedPractice?practiceChantCounter(selectedPractice):null;
  const practiceMedia=selectedPractice?practiceChantMedia(selectedPractice):[];

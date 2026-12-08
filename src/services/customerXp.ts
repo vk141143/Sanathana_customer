@@ -1,7 +1,9 @@
 import { getSessionToken } from '../lib/auth';
 import { createAuthoritativeXpClient } from './authoritativeXpClient';
 
-export const customerXpEnabled = import.meta.env.VITE_CUSTOMER_XP_ENABLED === 'true';
+import { phase2Features } from '../lib/phase2Features';
+
+export const customerXpEnabled = phase2Features.xp && import.meta.env.VITE_CUSTOMER_XP_ENABLED === 'true';
 export const customerXp = createAuthoritativeXpClient('/api/sadhana-xp', async () => {
   const token = getSessionToken();
   if (!token) throw new Error('Sign in to view your XP.');

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Feather, X, Check } from 'lucide-react';
+import { useAndroidBackHandler } from '../lib/androidBack';
 
 interface GratitudeModalProps {
   isOpen: boolean;
@@ -10,6 +11,11 @@ interface GratitudeModalProps {
 export const GratitudeModal: React.FC<GratitudeModalProps> = ({ isOpen, onClose, onSaveGratitude, entries = [] }) => {
   const [text, setText] = useState(''), [saving, setSaving] = useState(false), [saved, setSaved] = useState(false), [error, setError] = useState('');
   const dialog = useRef<HTMLDivElement>(null);
+  useAndroidBackHandler(() => {
+    if (!isOpen) return false;
+    if (!saving) onClose();
+    return true;
+  }, isOpen, 900);
   useEffect(() => {
     if (!isOpen) return;
     setSaved(false); setError('');

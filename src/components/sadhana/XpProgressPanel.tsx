@@ -50,7 +50,7 @@ export function XpProgressPanel() {
       <section className="sadhana-panel sadhana-level">
         <span className="sadhana-eyebrow">LEVEL {level.levelNumber} · YOUR SPIRITUAL JOURNEY</span>
         <h2 style={{ margin: '4px 0 8px', fontSize: 20, color: '#F2C377' }}>{level.levelName}</h2>
-        <p style={{ fontSize: 13, color: '#D4A85F', marginBottom: 8 }}>
+        <p style={{ fontSize: 'var(--font-secondary)', color: '#D4A85F', marginBottom: 8 }}>
           <strong style={{ fontSize: 22, color: '#F0D6A4' }}>{progress.total_xp.toLocaleString()}</strong> XP earned
         </p>
         <progress
@@ -59,7 +59,7 @@ export function XpProgressPanel() {
           value={level.progressPercent}
           style={{ width: '100%', height: 6, accentColor: '#D4A85F' }}
         />
-        <p style={{ fontSize: 11, color: '#A6834D', marginTop: 6 }}>
+        <p style={{ fontSize: 'var(--font-meta)', color: '#A6834D', marginTop: 6 }}>
           {nextLevel
             ? `${level.xpRemaining.toLocaleString()} XP to ${nextLevel.name}`
             : 'Eternal Seeker — highest level reached'}
@@ -83,9 +83,9 @@ export function XpProgressPanel() {
       {/* ── Today's completion ── */}
       <section className="sadhana-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h3 style={{ fontSize: 13, color: '#EAB351', margin: 0 }}>Today's Sadhana</h3>
+          <h3 style={{ fontSize: 'var(--font-secondary)', color: '#EAB351', margin: 0 }}>Today's Sadhana</h3>
           <span style={{
-            fontSize: 11, fontWeight: 700, color: isDailyComplete ? '#8fba5a' : '#D4A85F',
+            fontSize: 'var(--font-meta)', fontWeight: 700, color: isDailyComplete ? '#8fba5a' : '#D4A85F',
             background: isDailyComplete ? 'rgba(143,186,90,0.12)' : 'rgba(212,168,95,0.1)',
             borderRadius: 20, padding: '2px 10px',
           }}>
@@ -101,10 +101,10 @@ export function XpProgressPanel() {
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
           {(['meditation', 'japa', 'mantra', 'gratitude'] as const).map(p => (
             <li key={p} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: todayDone[p] ? '#F0D6A4' : '#A6834D' }}>
+              <span style={{ fontSize: 'var(--font-caption)', color: todayDone[p] ? '#F0D6A4' : '#A6834D' }}>
                 {todayDone[p] ? '✦' : '◇'} {PRACTICE_LABELS[p]}
               </span>
-              <span style={{ fontSize: 11, color: todayDone[p] ? '#8fba5a' : '#6b5a3e' }}>
+              <span style={{ fontSize: 'var(--font-meta)', color: todayDone[p] ? '#8fba5a' : '#6b5a3e' }}>
                 {todayDone[p]
                   ? `+${PRACTICE_XP[p]} XP · ${Math.round(PRACTICE_WEIGHTS[p] * 100)}%`
                   : PRACTICE_CONFIRMED[p]
@@ -126,7 +126,7 @@ export function XpProgressPanel() {
 
       {/* ── Lifetime totals ── */}
       <section className="sadhana-panel">
-        <h3 style={{ fontSize: 13, color: '#EAB351', margin: '0 0 10px' }}>Lifetime Practice</h3>
+        <h3 style={{ fontSize: 'var(--font-secondary)', color: '#EAB351', margin: '0 0 10px' }}>Lifetime Practice</h3>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {[
             { label: 'Meditation sessions', value: progress.total_meditation_sessions },
@@ -158,14 +158,14 @@ const statBox: React.CSSProperties = {
 };
 const statLabel: React.CSSProperties = {
   display: 'block',
-  fontSize: 9,
+  fontSize: 'var(--font-meta)',
   letterSpacing: '0.1em',
   color: '#A6834D',
   marginBottom: 3,
 };
 const statValue: React.CSSProperties = {
   display: 'block',
-  fontSize: 15,
+  fontSize: 'var(--font-body)',
   color: '#F0D6A4',
   fontWeight: 700,
 };

@@ -54,10 +54,8 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const requestId = useRef(0);
-  useEffect(() => {
-    void fetchFestivals();
-    return () => { requestId.current += 1; };
-  }, []);
+  const pullStartY = useRef<number | null>(null);
+  const lastRefreshAt = useRef(0);
 
   const fetchFestivals = async (forceRefresh = false) => {
     const request = ++requestId.current;
@@ -70,19 +68,54 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
       const cacheKey = festivalCache.listKey(year);
       cache.remove('festivals_list');
       if (forceRefresh) cache.remove(cacheKey);
-      const rows = await fetchFestivalList(supabase, year);
+      const rows = await fetchFestivalList(supabase);
       if (request !== requestId.current) return;
       setFestivals(rows);
       cache.set(cacheKey, rows, festivalCache.listTtl);
     } catch (err) {
       if (request !== requestId.current) return;
-      console.error('Error fetching festivals:', err);
+      if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) {
+        console.error('[festivals] screen request failed.', {
+          code: err && typeof err === 'object' && 'code' in err ? err.code : undefined,
+          message: err instanceof Error ? err.message : undefined,
+        });
+      }
 
       setError(
         'Failed to load festivals. Please try again.'
       );
     } finally {
       if (request === requestId.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    lastRefreshAt.current = Date.now();
+    void fetchFestivals();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastRefreshAt.current < 2000) return;
+      lastRefreshAt.current = Date.now();
+      void fetchFestivals(true);
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      requestId.current += 1;
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, []);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    pullStartY.current = window.scrollY <= 0 && event.touches.length === 1
+      ? event.touches[0].clientY
+      : null;
+  };
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const startY = pullStartY.current;
+    pullStartY.current = null;
+    if (startY !== null && event.changedTouches[0].clientY - startY >= 80 && !loading) {
+      void fetchFestivals(true);
     }
   };
 
@@ -107,11 +140,14 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
   return (
     <>
     <div
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => { pullStartY.current = null; }}
       className="
         relative
         mx-auto
         min-h-screen
-        max-w-lg
+        tablet-page max-w-lg
         overflow-x-hidden
         bg-[#080806]
         pb-36
@@ -130,7 +166,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
           inset-0
           z-0
           mx-auto
-          max-w-lg
+          tablet-page max-w-lg
           overflow-hidden
         "
       >
@@ -232,7 +268,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
 
             <span
               className="
-                text-[10px]
+                text-[length:var(--font-meta)]
                 text-[#D89B4B]
               "
             >
@@ -243,7 +279,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
               className="
                 whitespace-nowrap
                 font-serif-main
-                text-[13px]
+                text-[length:var(--font-secondary)]
                 tracking-[0.04em]
                 text-[#DDBA7E]
               "
@@ -253,7 +289,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
 
             <span
               className="
-                text-[10px]
+                text-[length:var(--font-meta)]
                 text-[#D89B4B]
               "
             >
@@ -331,7 +367,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                 py-3
                 pl-11
                 pr-4
-                text-[13px]
+                text-[length:var(--font-secondary)]
                 text-[#E7D7BA]
                 outline-none
                 placeholder:text-[#A99678]/45
@@ -384,7 +420,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                       border
                       px-4
                       py-[7px]
-                      text-[10px]
+                      text-[length:var(--font-meta)]
                       tracking-[0.08em]
                       transition-all
                       duration-300
@@ -422,7 +458,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
         {/* ================================================ */}
 
         {error && (
-          <div className="mx-4 mb-5 rounded-2xl border border-red-500/20 bg-red-950/20 px-4 py-3 text-[12px] text-red-300">
+          <div className="mx-4 mb-5 rounded-2xl border border-red-500/20 bg-red-950/20 px-4 py-3 text-[length:var(--font-caption)] text-red-300">
             {error}
 
             <button
@@ -439,7 +475,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
         {/* ================================================ */}
 
         {loading && (
-          <div className="space-y-3 px-4">
+          <div className="tablet-collection space-y-3 px-4">
             {[...Array(4)].map(
               (_, i) => (
                 <div
@@ -548,7 +584,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="space-y-[10px]">
+              <div className="tablet-collection space-y-[10px]">
                 {filteredFestivals.map(
                   festival => (
                     <article
@@ -596,10 +632,10 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                           bg-[#1B140C]
                         "
                       >
-                        {festival.coverMedia?.public_url ? (
+                        {festival.coverMedia?.public_url || festival.banner_url ? (
                           <FestivalImage
-                            src={festival.coverMedia.public_url}
-                            alt={festival.coverMedia.alt_text || festival.coverMedia.title || festival.coverMedia.file_name || festival.name}
+                            src={festival.coverMedia?.public_url || festival.banner_url || ''}
+                            alt={festival.coverMedia?.alt_text || festival.coverMedia?.title || festival.coverMedia?.file_name || festival.name}
                             className="
                               absolute
                               inset-0
@@ -728,7 +764,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                               mt-[2px]
                               line-clamp-1
                               font-serif-main
-                              text-[10px]
+                              text-[length:var(--font-meta)]
                               italic
                               text-[#BCA47F]/55
                             "
@@ -780,7 +816,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                             <span
                               className="
                                 line-clamp-1
-                                text-[11px]
+                                text-[length:var(--font-meta)]
                                 font-medium
                               "
                             >
@@ -824,10 +860,10 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                             <p
                               className="
                                 line-clamp-3
-                                text-[11px]
+                                text-[length:var(--font-meta)]
                                 leading-[1.45]
                                 text-[#CBB99D]/72
-                                sm:text-[12px]
+                                sm:text-[length:var(--font-caption)]
                               "
                             >
                               {
@@ -860,7 +896,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                                 className="
                                   max-w-[80px]
                                   truncate
-                                  text-[9px]
+                                  text-[length:var(--font-meta)]
                                   text-[#B99E73]/50
                                 "
                               >
@@ -878,7 +914,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                                 bg-[#D59849]/10
                                 px-2
                                 py-[3px]
-                                text-[8px]
+                                text-[length:var(--font-meta)]
                                 tracking-[0.04em]
                                 text-[#E8C68B]/75
                               "
@@ -898,7 +934,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                               bg-[#9D6328]/5
                               px-2
                               py-[3px]
-                              text-[8px]
+                              text-[length:var(--font-meta)]
                               tracking-[0.04em]
                               text-[#BFA16E]/45
                             "
@@ -936,7 +972,7 @@ export const FestivalsListView: React.FC<FestivalsListViewProps> = ({
                             to-[#27170B]
                             px-4
                             font-serif-main
-                            text-[12px]
+                            text-[length:var(--font-caption)]
                             tracking-[0.01em]
                             text-[#E1B979]
                             shadow-[inset_0_1px_0_rgba(255,201,118,0.06)]

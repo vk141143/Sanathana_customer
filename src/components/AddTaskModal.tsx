@@ -40,7 +40,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="glass-panel w-full max-w-sm p-6 relative">
+      <div className="glass-panel tablet-dialog w-full max-w-sm p-6 relative">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-cinzel text-xl text-[#f2c377] font-bold">
             Add Sacred Discipline
@@ -52,7 +52,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-[10px] font-label-sm uppercase text-[#f2c377] mb-1">
+            <label className="block text-[length:var(--font-meta)] font-label-sm uppercase text-[#f2c377] mb-1">
               Discipline Name
             </label>
             <input
@@ -66,7 +66,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-[10px] font-label-sm uppercase text-[#f2c377] mb-1">
+            <label className="block text-[length:var(--font-meta)] font-label-sm uppercase text-[#f2c377] mb-1">
               Details / Subtitle
             </label>
             <input
@@ -79,7 +79,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-[10px] font-label-sm uppercase text-[#f2c377] mb-1">
+            <label className="block text-[length:var(--font-meta)] font-label-sm uppercase text-[#f2c377] mb-1">
               Daily Target
             </label>
             <input

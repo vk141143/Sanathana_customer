@@ -1,0 +1,93 @@
+import { injectQuery as __vite__injectQuery } from "/@vite/client";import __vite__cjsImport0_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=10aac8ff"; const Fragment = __vite__cjsImport0_react_jsxDevRuntime["Fragment"]; const jsxDEV = __vite__cjsImport0_react_jsxDevRuntime["jsxDEV"];
+import __vite__cjsImport1_react from "/node_modules/.vite/deps/react.js?v=10aac8ff"; const React = __vite__cjsImport1_react.__esModule ? __vite__cjsImport1_react.default : __vite__cjsImport1_react;
+import __vite__cjsImport2_reactDom_client from "/node_modules/.vite/deps/react-dom_client.js?v=10aac8ff"; const createRoot = __vite__cjsImport2_reactDom_client["createRoot"];
+import { BottomNav } from "/src/components/BottomNav.tsx";
+import "/src/index.css";
+const noop = () => {
+};
+const user = { name: "", email: "", id: "", bookmarks: [], notes: {}, dayStreak: 0, isLoggedIn: false };
+const name = new URLSearchParams(location.search).get("screen") || "home";
+const paths = { "home": "/src/components/HomeView.tsx", "library": "/src/components/ScriptureReader.tsx", "chanting": "/src/components/chant/ChantHomeSection.tsx", "music": "/src/components/audio/DevotionalAudioView.tsx", "festivals": "/src/components/FestivalsListView.tsx", "meditation": "/src/components/MeditationView.tsx", "profile": "/src/components/ProfileView.tsx", "explore": "/src/components/ExploreView.tsx", "pravachanalu": "/src/components/PravachanaluView.tsx", "notifications": "/src/components/NotificationsView.tsx", "contact": "/src/components/ContactView.tsx", "auth": "/src/components/AuthView.tsx", "splash": "/src/components/SplashModal.tsx" };
+const { HomeView = () => null, ScriptureReader = () => null, ChantHomeSection = () => null, DevotionalAudioView = () => null, FestivalsListView = () => null, MeditationView = () => null, ProfileView = () => null, ExploreView = () => null, PravachanaluView = () => null, NotificationsView = () => null, ContactView = () => null, AuthView = () => null, SplashModal = () => null } = await import(__vite__injectQuery(paths[name], 'import'));
+const screens = {
+  home: /* @__PURE__ */ jsxDEV(HomeView, { user, streakDays: 0, onTabChange: noop, onOpenGratitudeModal: noop, onOpenChantingExperience: noop, playInitialHeroAnimation: false, initialRevealPhase: "settled", onHeroAnimationStarted: noop, onRevealComplete: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 23,
+    columnNumber: 6
+  }, this),
+  library: /* @__PURE__ */ jsxDEV(ScriptureReader, { bookmarks: [], onToggleBookmark: noop, onTabChange: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 24,
+    columnNumber: 9
+  }, this),
+  chanting: /* @__PURE__ */ jsxDEV(ChantHomeSection, { userId: "", onClose: noop, bookmarks: [], notes: {}, onToggleBookmark: noop, onSaveNote: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 25,
+    columnNumber: 10
+  }, this),
+  music: /* @__PURE__ */ jsxDEV(DevotionalAudioView, { active: true, onBack: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 26,
+    columnNumber: 7
+  }, this),
+  festivals: /* @__PURE__ */ jsxDEV(FestivalsListView, { onTabChange: noop, onSelectFestival: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 27,
+    columnNumber: 11
+  }, this),
+  meditation: /* @__PURE__ */ jsxDEV(MeditationView, { onTabChange: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 28,
+    columnNumber: 12
+  }, this),
+  profile: /* @__PURE__ */ jsxDEV(ProfileView, { user, verses: [], onTabChange: noop, onSignOut: noop, onDeleteAccount: async () => {
+  }, onRemoveBookmark: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 29,
+    columnNumber: 9
+  }, this),
+  explore: /* @__PURE__ */ jsxDEV(ExploreView, { temples: [], events: [], emotions: [], onTabChange: noop, onOpenTempleMap: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 30,
+    columnNumber: 9
+  }, this),
+  pravachanalu: /* @__PURE__ */ jsxDEV(PravachanaluView, { onBack: noop, onTabChange: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 31,
+    columnNumber: 14
+  }, this),
+  notifications: /* @__PURE__ */ jsxDEV(NotificationsView, { onTabChange: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 32,
+    columnNumber: 15
+  }, this),
+  contact: /* @__PURE__ */ jsxDEV(ContactView, { onBack: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 33,
+    columnNumber: 9
+  }, this),
+  auth: /* @__PURE__ */ jsxDEV(AuthView, { onSignInSuccess: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 33,
+    columnNumber: 43
+  }, this),
+  splash: /* @__PURE__ */ jsxDEV(SplashModal, { onEnter: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 33,
+    columnNumber: 85
+  }, this)
+};
+createRoot(document.getElementById("root")).render(/* @__PURE__ */ jsxDEV(Fragment, { children: [
+  screens[name],
+  !["splash", "auth", "festivals", "chanting", "contact"].includes(name) && /* @__PURE__ */ jsxDEV(BottomNav, { currentTab: name, onTabChange: noop }, void 0, false, {
+    fileName: "/__tablet.jsx",
+    lineNumber: 34,
+    columnNumber: 138
+  }, this)
+] }, void 0, true, {
+  fileName: "/__tablet.jsx",
+  lineNumber: 34,
+  columnNumber: 52
+}, this));
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIl9fdGFibGV0LmpzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJcbmltcG9ydCBSZWFjdCBmcm9tICdyZWFjdCc7aW1wb3J0e2NyZWF0ZVJvb3R9ZnJvbSdyZWFjdC1kb20vY2xpZW50JztcblxuXG5cblxuXG5cblxuXG5cblxuXG5cblxuaW1wb3J0e0JvdHRvbU5hdn1mcm9tJy9zcmMvY29tcG9uZW50cy9Cb3R0b21OYXYudHN4JztcbmltcG9ydCcvc3JjL2luZGV4LmNzcyc7XG5jb25zdCBub29wPSgpPT57fTtjb25zdCB1c2VyPXtuYW1lOicnLGVtYWlsOicnLGlkOicnLGJvb2ttYXJrczpbXSxub3Rlczp7fSxkYXlTdHJlYWs6MCxpc0xvZ2dlZEluOmZhbHNlfTtcbmNvbnN0IG5hbWU9bmV3IFVSTFNlYXJjaFBhcmFtcyhsb2NhdGlvbi5zZWFyY2gpLmdldCgnc2NyZWVuJyl8fCdob21lJztcbmNvbnN0IHBhdGhzPXtcImhvbWVcIjogXCIvc3JjL2NvbXBvbmVudHMvSG9tZVZpZXcudHN4XCIsIFwibGlicmFyeVwiOiBcIi9zcmMvY29tcG9uZW50cy9TY3JpcHR1cmVSZWFkZXIudHN4XCIsIFwiY2hhbnRpbmdcIjogXCIvc3JjL2NvbXBvbmVudHMvY2hhbnQvQ2hhbnRIb21lU2VjdGlvbi50c3hcIiwgXCJtdXNpY1wiOiBcIi9zcmMvY29tcG9uZW50cy9hdWRpby9EZXZvdGlvbmFsQXVkaW9WaWV3LnRzeFwiLCBcImZlc3RpdmFsc1wiOiBcIi9zcmMvY29tcG9uZW50cy9GZXN0aXZhbHNMaXN0Vmlldy50c3hcIiwgXCJtZWRpdGF0aW9uXCI6IFwiL3NyYy9jb21wb25lbnRzL01lZGl0YXRpb25WaWV3LnRzeFwiLCBcInByb2ZpbGVcIjogXCIvc3JjL2NvbXBvbmVudHMvUHJvZmlsZVZpZXcudHN4XCIsIFwiZXhwbG9yZVwiOiBcIi9zcmMvY29tcG9uZW50cy9FeHBsb3JlVmlldy50c3hcIiwgXCJwcmF2YWNoYW5hbHVcIjogXCIvc3JjL2NvbXBvbmVudHMvUHJhdmFjaGFuYWx1Vmlldy50c3hcIiwgXCJub3RpZmljYXRpb25zXCI6IFwiL3NyYy9jb21wb25lbnRzL05vdGlmaWNhdGlvbnNWaWV3LnRzeFwiLCBcImNvbnRhY3RcIjogXCIvc3JjL2NvbXBvbmVudHMvQ29udGFjdFZpZXcudHN4XCIsIFwiYXV0aFwiOiBcIi9zcmMvY29tcG9uZW50cy9BdXRoVmlldy50c3hcIiwgXCJzcGxhc2hcIjogXCIvc3JjL2NvbXBvbmVudHMvU3BsYXNoTW9kYWwudHN4XCJ9O1xuY29uc3Qge0hvbWVWaWV3PSgpPT5udWxsLFNjcmlwdHVyZVJlYWRlcj0oKT0+bnVsbCxDaGFudEhvbWVTZWN0aW9uPSgpPT5udWxsLERldm90aW9uYWxBdWRpb1ZpZXc9KCk9Pm51bGwsRmVzdGl2YWxzTGlzdFZpZXc9KCk9Pm51bGwsTWVkaXRhdGlvblZpZXc9KCk9Pm51bGwsUHJvZmlsZVZpZXc9KCk9Pm51bGwsRXhwbG9yZVZpZXc9KCk9Pm51bGwsUHJhdmFjaGFuYWx1Vmlldz0oKT0+bnVsbCxOb3RpZmljYXRpb25zVmlldz0oKT0+bnVsbCxDb250YWN0Vmlldz0oKT0+bnVsbCxBdXRoVmlldz0oKT0+bnVsbCxTcGxhc2hNb2RhbD0oKT0+bnVsbH09YXdhaXQgaW1wb3J0KHBhdGhzW25hbWVdKTtcbmNvbnN0IHNjcmVlbnM9e1xuaG9tZTo8SG9tZVZpZXcgdXNlcj17dXNlcn0gc3RyZWFrRGF5cz17MH0gb25UYWJDaGFuZ2U9e25vb3B9IG9uT3BlbkdyYXRpdHVkZU1vZGFsPXtub29wfSBvbk9wZW5DaGFudGluZ0V4cGVyaWVuY2U9e25vb3B9IHBsYXlJbml0aWFsSGVyb0FuaW1hdGlvbj17ZmFsc2V9IGluaXRpYWxSZXZlYWxQaGFzZT1cInNldHRsZWRcIiBvbkhlcm9BbmltYXRpb25TdGFydGVkPXtub29wfSBvblJldmVhbENvbXBsZXRlPXtub29wfS8+LFxubGlicmFyeTo8U2NyaXB0dXJlUmVhZGVyIGJvb2ttYXJrcz17W119IG9uVG9nZ2xlQm9va21hcms9e25vb3B9IG9uVGFiQ2hhbmdlPXtub29wfS8+LFxuY2hhbnRpbmc6PENoYW50SG9tZVNlY3Rpb24gdXNlcklkPVwiXCIgb25DbG9zZT17bm9vcH0gYm9va21hcmtzPXtbXX0gbm90ZXM9e3t9fSBvblRvZ2dsZUJvb2ttYXJrPXtub29wfSBvblNhdmVOb3RlPXtub29wfS8+LFxubXVzaWM6PERldm90aW9uYWxBdWRpb1ZpZXcgYWN0aXZlIG9uQmFjaz17bm9vcH0vPixcbmZlc3RpdmFsczo8RmVzdGl2YWxzTGlzdFZpZXcgb25UYWJDaGFuZ2U9e25vb3B9IG9uU2VsZWN0RmVzdGl2YWw9e25vb3B9Lz4sXG5tZWRpdGF0aW9uOjxNZWRpdGF0aW9uVmlldyBvblRhYkNoYW5nZT17bm9vcH0vPixcbnByb2ZpbGU6PFByb2ZpbGVWaWV3IHVzZXI9e3VzZXJ9IHZlcnNlcz17W119IG9uVGFiQ2hhbmdlPXtub29wfSBvblNpZ25PdXQ9e25vb3B9IG9uRGVsZXRlQWNjb3VudD17YXN5bmMoKT0+e319IG9uUmVtb3ZlQm9va21hcms9e25vb3B9Lz4sXG5leHBsb3JlOjxFeHBsb3JlVmlldyB0ZW1wbGVzPXtbXX0gZXZlbnRzPXtbXX0gZW1vdGlvbnM9e1tdfSBvblRhYkNoYW5nZT17bm9vcH0gb25PcGVuVGVtcGxlTWFwPXtub29wfS8+LFxucHJhdmFjaGFuYWx1OjxQcmF2YWNoYW5hbHVWaWV3IG9uQmFjaz17bm9vcH0gb25UYWJDaGFuZ2U9e25vb3B9Lz4sXG5ub3RpZmljYXRpb25zOjxOb3RpZmljYXRpb25zVmlldyBvblRhYkNoYW5nZT17bm9vcH0vPixcbmNvbnRhY3Q6PENvbnRhY3RWaWV3IG9uQmFjaz17bm9vcH0vPixhdXRoOjxBdXRoVmlldyBvblNpZ25JblN1Y2Nlc3M9e25vb3B9Lz4sc3BsYXNoOjxTcGxhc2hNb2RhbCBvbkVudGVyPXtub29wfS8+fTtcbmNyZWF0ZVJvb3QoZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3Jvb3QnKSkucmVuZGVyKDw+e3NjcmVlbnNbbmFtZV19eyFbJ3NwbGFzaCcsJ2F1dGgnLCdmZXN0aXZhbHMnLCdjaGFudGluZycsJ2NvbnRhY3QnXS5pbmNsdWRlcyhuYW1lKSYmPEJvdHRvbU5hdiBjdXJyZW50VGFiPXtuYW1lfSBvblRhYkNoYW5nZT17bm9vcH0vPn08Lz4pOyJdLCJtYXBwaW5ncyI6IkFBc0JLLFNBVzhDLFVBWDlDO0FBckJMLE9BQU8sV0FBVztBQUFRLFNBQU8sa0JBQWU7QUFjaEQsU0FBTyxpQkFBYztBQUNyQixPQUFNO0FBQ04sTUFBTSxPQUFLLE1BQUk7QUFBQztBQUFFLE1BQU0sT0FBSyxFQUFDLE1BQUssSUFBRyxPQUFNLElBQUcsSUFBRyxJQUFHLFdBQVUsQ0FBQyxHQUFFLE9BQU0sQ0FBQyxHQUFFLFdBQVUsR0FBRSxZQUFXLE1BQUs7QUFDdkcsTUFBTSxPQUFLLElBQUksZ0JBQWdCLFNBQVMsTUFBTSxFQUFFLElBQUksUUFBUSxLQUFHO0FBQy9ELE1BQU0sUUFBTSxFQUFDLFFBQVEsZ0NBQWdDLFdBQVcsdUNBQXVDLFlBQVksOENBQThDLFNBQVMsaURBQWlELGFBQWEseUNBQXlDLGNBQWMsc0NBQXNDLFdBQVcsbUNBQW1DLFdBQVcsbUNBQW1DLGdCQUFnQix3Q0FBd0MsaUJBQWlCLHlDQUF5QyxXQUFXLG1DQUFtQyxRQUFRLGdDQUFnQyxVQUFVLGtDQUFpQztBQUNwcEIsTUFBTSxFQUFDLFdBQVMsTUFBSSxNQUFLLGtCQUFnQixNQUFJLE1BQUssbUJBQWlCLE1BQUksTUFBSyxzQkFBb0IsTUFBSSxNQUFLLG9CQUFrQixNQUFJLE1BQUssaUJBQWUsTUFBSSxNQUFLLGNBQVksTUFBSSxNQUFLLGNBQVksTUFBSSxNQUFLLG1CQUFpQixNQUFJLE1BQUssb0JBQWtCLE1BQUksTUFBSyxjQUFZLE1BQUksTUFBSyxXQUFTLE1BQUksTUFBSyxjQUFZLE1BQUksS0FBSSxJQUFFLE1BQU0sT0FBTyxNQUFNLElBQUk7QUFDL1UsTUFBTSxVQUFRO0FBQUEsRUFDZCxNQUFLLHVCQUFDLFlBQVMsTUFBWSxZQUFZLEdBQUcsYUFBYSxNQUFNLHNCQUFzQixNQUFNLDBCQUEwQixNQUFNLDBCQUEwQixPQUFPLG9CQUFtQixXQUFVLHdCQUF3QixNQUFNLGtCQUFrQixRQUFsTztBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQXVPO0FBQUEsRUFDNU8sU0FBUSx1QkFBQyxtQkFBZ0IsV0FBVyxDQUFDLEdBQUcsa0JBQWtCLE1BQU0sYUFBYSxRQUFyRTtBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQTBFO0FBQUEsRUFDbEYsVUFBUyx1QkFBQyxvQkFBaUIsUUFBTyxJQUFHLFNBQVMsTUFBTSxXQUFXLENBQUMsR0FBRyxPQUFPLENBQUMsR0FBRyxrQkFBa0IsTUFBTSxZQUFZLFFBQXpHO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBOEc7QUFBQSxFQUN2SCxPQUFNLHVCQUFDLHVCQUFvQixRQUFNLE1BQUMsUUFBUSxRQUFwQztBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQXlDO0FBQUEsRUFDL0MsV0FBVSx1QkFBQyxxQkFBa0IsYUFBYSxNQUFNLGtCQUFrQixRQUF4RDtBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQTZEO0FBQUEsRUFDdkUsWUFBVyx1QkFBQyxrQkFBZSxhQUFhLFFBQTdCO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBa0M7QUFBQSxFQUM3QyxTQUFRLHVCQUFDLGVBQVksTUFBWSxRQUFRLENBQUMsR0FBRyxhQUFhLE1BQU0sV0FBVyxNQUFNLGlCQUFpQixZQUFTO0FBQUEsRUFBQyxHQUFHLGtCQUFrQixRQUF6SDtBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQThIO0FBQUEsRUFDdEksU0FBUSx1QkFBQyxlQUFZLFNBQVMsQ0FBQyxHQUFHLFFBQVEsQ0FBQyxHQUFHLFVBQVUsQ0FBQyxHQUFHLGFBQWEsTUFBTSxpQkFBaUIsUUFBeEY7QUFBQTtBQUFBO0FBQUE7QUFBQSxTQUE2RjtBQUFBLEVBQ3JHLGNBQWEsdUJBQUMsb0JBQWlCLFFBQVEsTUFBTSxhQUFhLFFBQTdDO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBa0Q7QUFBQSxFQUMvRCxlQUFjLHVCQUFDLHFCQUFrQixhQUFhLFFBQWhDO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBcUM7QUFBQSxFQUNuRCxTQUFRLHVCQUFDLGVBQVksUUFBUSxRQUFyQjtBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQTBCO0FBQUEsRUFBRyxNQUFLLHVCQUFDLFlBQVMsaUJBQWlCLFFBQTNCO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBZ0M7QUFBQSxFQUFHLFFBQU8sdUJBQUMsZUFBWSxTQUFTLFFBQXRCO0FBQUE7QUFBQTtBQUFBO0FBQUEsU0FBMkI7QUFBRTtBQUNqSCxXQUFXLFNBQVMsZUFBZSxNQUFNLENBQUMsRUFBRSxPQUFPLG1DQUFHO0FBQUEsVUFBUSxJQUFJO0FBQUEsRUFBRyxDQUFDLENBQUMsVUFBUyxRQUFPLGFBQVksWUFBVyxTQUFTLEVBQUUsU0FBUyxJQUFJLEtBQUcsdUJBQUMsYUFBVSxZQUFZLE1BQU0sYUFBYSxRQUExQztBQUFBO0FBQUE7QUFBQTtBQUFBLFNBQStDO0FBQUEsS0FBckk7QUFBQTtBQUFBO0FBQUE7QUFBQSxPQUF3SSxDQUFHOyIsIm5hbWVzIjpbXX0=

@@ -193,7 +193,7 @@ export const FestivalDetailView: React.FC<FestivalDetailViewProps> = ({ festival
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] max-w-lg mx-auto">
+      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] tablet-page max-w-lg mx-auto">
         <div className="animate-pulse">
           <div className="h-64 bg-[#1c1b1b]" />
           <div className="p-5 space-y-4">
@@ -209,7 +209,7 @@ export const FestivalDetailView: React.FC<FestivalDetailViewProps> = ({ festival
 
   if (error || !festival) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] flex flex-col items-center justify-center gap-4 max-w-lg mx-auto px-5">
+      <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] flex flex-col items-center justify-center gap-4 tablet-page max-w-lg mx-auto px-5">
         <p className="text-red-400 text-sm">{error || 'Festival not found.'}</p>
         {error && (
           <button onClick={() => void fetchAll(true)} className="text-[#f2c377] font-cinzel text-sm underline">
@@ -223,14 +223,15 @@ export const FestivalDetailView: React.FC<FestivalDetailViewProps> = ({ festival
 
   const occurrence = festival.occurrence;
   const banner = festival.coverMedia;
+  const bannerUrl = banner?.public_url || festival.banner_url;
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] max-w-lg mx-auto pb-10">
+    <div className="min-h-screen bg-[#0A0A0A] text-[#e5e2e1] tablet-page max-w-lg mx-auto pb-10">
       <div className="relative h-64 overflow-hidden">
-        {banner?.public_url ? (
+        {bannerUrl ? (
           <FestivalImage
-            src={banner.public_url}
-            alt={banner.alt_text || banner.title || banner.file_name || festival.name}
+            src={bannerUrl}
+            alt={banner?.alt_text || banner?.title || banner?.file_name || festival.name}
             className="w-full h-full object-cover"
           />
         ) : (
@@ -452,7 +453,7 @@ const Panchanga: React.FC<{ occurrence: NonNullable<FestivalDetail['occurrence']
       <div className="grid grid-cols-2 gap-3">
         {items.map(([label, value]) => (
           <div key={label} className="bg-[#0A0A0A]/60 rounded-lg p-2.5">
-            <p className="text-[10px] text-[#d2c4b3]/50 uppercase tracking-wider mb-0.5">{label}</p>
+            <p className="text-[length:var(--font-meta)] text-[#d2c4b3]/50 uppercase tracking-wider mb-0.5">{label}</p>
             <p className="text-xs text-[#f2c377] font-semibold">{value}</p>
           </div>
         ))}

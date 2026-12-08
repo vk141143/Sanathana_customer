@@ -13,10 +13,14 @@ export function getMeditationConfig(practice: SadhanaPractice, language = 'en') 
   const target = getPracticeTarget(practice);
   const targetSeconds = target && practice.target_type === 'duration'
     ? target.value * (/^hour/i.test(target.unit) ? 3600 : /^sec/i.test(target.unit) ? 1 : 60) : null;
-  const defaultDuration = targetSeconds ?? (practice.duration_minutes ? practice.duration_minutes * 60 : practice.default_duration_seconds ?? 600);
-  const durations = targetSeconds ? [targetSeconds] : Array.from(new Set([
-    defaultDuration, ...(practice.available_durations_seconds ?? [180, 300, 600, 900, 1200, 1800]),
+  const configuredDuration = targetSeconds ??
+    (practice.duration_minutes ? practice.duration_minutes * 60 : practice.default_duration_seconds ?? null);
+  const durations = Array.from(new Set([
+    ...(practice.available_durations_seconds ?? []),
+    ...(configuredDuration === null ? [] : [configuredDuration]),
   ]));
+  const defaultDuration = configuredDuration ??
+    (practice.available_durations_seconds?.[0] ?? null);
   const presentation = getPracticePresentation(practice, language);
   return { ...presentation, style, guided, defaultDuration, durations,
     sessionType: guided ? 'guided' : 'silent',

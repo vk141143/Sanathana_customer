@@ -34,6 +34,7 @@ const festival = (id: string, overrides: Partial<Festival> = {}): Festival => ({
   status: 'Published',
   is_active: true,
   cover_media_id: null,
+  banner_url: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
   ...overrides,
@@ -163,6 +164,11 @@ function mockClient(tables: Record<string, unknown[]>, errors: Record<string, Er
         predicates.push(row => values.includes(row[key]));
         return query;
       };
+      query.gte = (key: string, value: unknown) => {
+        filters.push([key, value]);
+        predicates.push(row => String(row[key]) >= String(value));
+        return query;
+      };
       query.order = () => query;
       query.maybeSingle = async () => {
         const result = await execute();
@@ -176,9 +182,8 @@ function mockClient(tables: Record<string, unknown[]>, errors: Record<string, Er
   return { client, calls };
 }
 
-test('normalized list mapping selects current-year published occurrences and ignores hidden or inactive festivals', () => {
-  const current = occurrence('occ-current', 'one', 2026);
-  const hidden = settings('two', { show_from: '2026-11-01' });
+test('upcoming list mapping requires a published future occurrence and ignores inactive or draft parents', () => {
+  const current = occurrence('occ-current', 'one', 2026, { festival_date: '2026-10-20' });
   const results = mapFestivalListData(
     [
       festival('one', { cover_media_id: 'cover-one' }),
@@ -186,42 +191,48 @@ test('normalized list mapping selects current-year published occurrences and ign
       festival('inactive', { is_active: false }),
       festival('draft', { status: 'Draft' }),
     ],
-    [current, occurrence('occ-old', 'one', 2025), occurrence('occ-draft', 'two', 2026, { status: 'draft' })],
+    [
+      current,
+      occurrence('occ-old', 'one', 2025),
+      occurrence('occ-draft', 'two', 2026, { status: 'draft' }),
+      occurrence('occ-two', 'two', 2027, { festival_date: '2027-02-01' }),
+    ],
     [media('cover-one', 'one', { is_cover: true })],
-    [hidden, settings('one', { is_featured: true, priority: 2 })],
-    2026,
-    '2026-10-31',
+    [settings('two', { show_from: '2027-01-01' }), settings('one', { is_featured: true, priority: 2 })],
+    '2026-10-19',
   );
-  assert.deepEqual(results.map(item => item.id), ['one']);
+  assert.deepEqual(results.map(item => item.id), ['one', 'two']);
   assert.equal(results[0].occurrence?.id, 'occ-current');
   assert.equal(results[0].coverMedia?.id, 'cover-one');
   assert.equal(results[0].settings?.is_featured, true);
 });
 
-test('festival without current-year occurrence remains in list with no date occurrence', () => {
-  const [item] = mapFestivalListData(
+test('upcoming list excludes past, draft, archived, and missing occurrences', () => {
+  const results = mapFestivalListData(
     [festival('one')],
-    [occurrence('past', 'one', 2025)],
+    [
+      occurrence('past', 'one', 2025),
+      occurrence('draft', 'one', 2026, { status: 'draft' }),
+      occurrence('archived', 'one', 2027, { status: 'archived' }),
+    ],
     [],
     [],
-    2026,
-    '2026-10-31',
+    '2026-10-19',
   );
-  assert.equal(item.occurrence, null);
+  assert.deepEqual(results, []);
 });
 
 test('empty publication result maps to an empty list and search/type filters are case-insensitive', () => {
-  assert.deepEqual(mapFestivalListData([], [], [], [], 2026, '2026-10-31'), []);
+  assert.deepEqual(mapFestivalListData([], [], [], [], '2026-10-19'), []);
   const rows = mapFestivalListData(
     [
       festival('one', { name: 'Deepavali', alternate_name: 'Diwali', primary_deity: 'Lakshmi' }),
       festival('two', { name: 'Maha Shivaratri', festival_type: 'Jayanti' }),
     ],
+    [occurrence('occ-one', 'one', 2026), occurrence('occ-two', 'two', 2026)],
     [],
     [],
-    [],
-    2026,
-    '2026-10-31',
+    '2026-10-19',
   );
   assert.deepEqual(filterFestivalList(rows, 'diw', 'All').map(item => item.id), ['one']);
   assert.deepEqual(filterFestivalList(rows, '', 'major festival').map(item => item.id), ['one']);
@@ -260,18 +271,33 @@ test('cover media prefers cover_media_id then is_cover then ordered image media'
   assert.equal(selectFestivalCover(festival('one'), [fallback])?.id, 'fallback');
 });
 
-test('list reads active published data in batched table queries', async () => {
-  const currentYear = new Date().getFullYear();
+test('multiple occurrences produce one card using the nearest upcoming occurrence', () => {
+  const results = mapFestivalListData(
+    [festival('one')],
+    [
+      occurrence('later', 'one', 2027, { festival_date: '2027-11-20' }),
+      occurrence('nearest', 'one', 2027, { festival_date: '2027-01-15' }),
+      occurrence('expired', 'one', 2026, { festival_date: '2026-10-18' }),
+    ],
+    [],
+    [],
+    '2026-10-19',
+  );
+  assert.equal(results.length, 1);
+  assert.equal(results[0].occurrence?.id, 'nearest');
+});
+
+test('list reads published upcoming data in batched table queries across years', async () => {
   const db = mockClient({
     festivals: [
       festival('one', { cover_media_id: 'cover' }),
       festival('inactive', { is_active: false }),
     ],
-    festival_occurrences: [occurrence('occ', 'one', currentYear)],
+    festival_occurrences: [occurrence('occ', 'one', 2027, { festival_date: '2027-02-01' })],
     festival_media: [media('cover', 'one', { is_cover: true })],
     festival_settings: [settings('one', { is_featured: true })],
   });
-  const result = await fetchFestivalList(db.client as never, currentYear);
+  const result = await fetchFestivalList(db.client as never, '2026-10-19');
   assert.equal(result.length, 1);
   assert.equal(result[0].occurrence?.id, 'occ');
   assert.equal(result[0].coverMedia?.id, 'cover');
@@ -285,6 +311,8 @@ test('list reads active published data in batched table queries', async () => {
   assert.ok(masterQuery.filters.some(([key, value]) => key === 'status' && value === 'Published'));
   assert.ok(masterQuery.filters.some(([key, value]) => key === 'is_active' && value === true));
   assert.ok(db.calls.find(call => call.table === 'festival_occurrences')?.filters.some(([key, value]) => key === 'status' && value === 'published'));
+  assert.ok(db.calls.find(call => call.table === 'festival_occurrences')?.filters.some(([key, value]) => key === 'festival_date' && value === '2026-10-19'));
+  assert.equal(db.calls.find(call => call.table === 'festival_occurrences')?.filters.some(([key]) => key === 'year'), false);
 });
 
 test('festival permission/query errors are surfaced to the caller for retry UI', async () => {
@@ -292,7 +320,23 @@ test('festival permission/query errors are surfaced to the caller for retry UI',
     { festivals: [] },
     { festivals: new Error('permission denied for table festivals') },
   );
-  await assert.rejects(fetchFestivalList(db.client as never, 2026), /permission denied/);
+  await assert.rejects(fetchFestivalList(db.client as never, '2026-10-19'), /permission denied/);
+});
+
+test('optional media and settings query failures do not hide upcoming festivals', async () => {
+  const db = mockClient({
+    festivals: [festival('one')],
+    festival_occurrences: [occurrence('occ', 'one', 2027, { festival_date: '2027-02-01' })],
+    festival_media: [],
+    festival_settings: [],
+  }, {
+    festival_media: new Error('permission denied for table festival_media'),
+    festival_settings: new Error('permission denied for table festival_settings'),
+  });
+  const result = await fetchFestivalList(db.client as never, '2026-10-19');
+  assert.equal(result.length, 1);
+  assert.equal(result[0].coverMedia, null);
+  assert.equal(result[0].settings, null);
 });
 
 test('detail fetch loads normalized related tables and applies occurrence content fallback', async () => {
@@ -313,6 +357,21 @@ test('detail fetch loads normalized related tables and applies occurrence conten
   assert.equal(detail?.media[0].id, 'cover');
   assert.equal(detail?.settings?.festival_id, 'one');
   assert.equal(db.calls.length, 5);
+});
+
+test('detail remains available without optional content, media, or settings', async () => {
+  const db = mockClient({
+    festivals: [festival('one')],
+    festival_occurrences: [occurrence('occ', 'one', 2027, { festival_date: '2027-02-01' })],
+    festival_content: [],
+    festival_media: [],
+    festival_settings: [],
+  });
+  const detail = await fetchFestivalDetail('one', db.client as never, 2026);
+  assert.equal(detail?.occurrence?.id, 'occ');
+  assert.equal(detail?.content, null);
+  assert.deepEqual(detail?.media, []);
+  assert.equal(detail?.settings, null);
 });
 
 test('festival cache keys are versioned, year-specific, and type guards reject legacy data', () => {

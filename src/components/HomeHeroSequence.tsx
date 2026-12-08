@@ -5,11 +5,19 @@ export const HOME_HERO_FRAME_SOURCES: readonly string[] = Object.freeze(
 );
 
 export const HOME_HERO_FRAME_DURATION_MS = 1000 / 15;
+export const HOME_HERO_PRELOAD_WINDOW = 3;
 
 interface HomeHeroSequenceProps {
   finalImageUrl: string;
   onComplete?: () => void;
   playAnimation?: boolean;
+}
+
+type FrameStatus = 'loading' | 'ready' | 'failed';
+
+interface FrameRecord {
+  image: HTMLImageElement | null;
+  status: FrameStatus;
 }
 
 export function prefersReducedMotion(): boolean {
@@ -18,22 +26,86 @@ export function prefersReducedMotion(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function preloadImage(source: string, images: HTMLImageElement[]): Promise<boolean> {
-  const image = new Image();
-  images.push(image);
-  image.src = source;
+export class HomeHeroFrameLoader {
+  private readonly records = new Map<number, FrameRecord>();
 
-  if (typeof image.decode === 'function') {
-    return image.decode()
-      .then(() => image.naturalWidth > 0)
-      .catch(() => false);
+  constructor(
+    private readonly sources: readonly string[],
+    private readonly windowSize = HOME_HERO_PRELOAD_WINDOW,
+    private readonly createImage: () => HTMLImageElement = () => new Image(),
+  ) {}
+
+  preloadWindow(startIndex: number): void {
+    const start = Math.max(0, Math.min(startIndex, this.sources.length));
+    const end = Math.min(start + this.windowSize, this.sources.length);
+
+    for (const index of this.records.keys()) {
+      if (index < start || index >= end) this.release(index);
+    }
+
+    for (let index = start; index < end; index += 1) {
+      if (!this.records.has(index)) this.load(index);
+    }
   }
 
-  return new Promise(resolve => {
-    image.onload = () => resolve(image.naturalWidth > 0);
-    image.onerror = () => resolve(false);
-    if (image.complete) resolve(image.naturalWidth > 0);
-  });
+  getStatus(index: number): FrameStatus | 'missing' {
+    return this.records.get(index)?.status ?? 'missing';
+  }
+
+  releaseAll(): void {
+    for (const index of this.records.keys()) this.release(index);
+  }
+
+  private load(index: number): void {
+    const image = this.createImage();
+    const record: FrameRecord = { image, status: 'loading' };
+    this.records.set(index, record);
+    image.decoding = 'async';
+
+    const settle = (loaded: boolean) => {
+      if (this.records.get(index) !== record || record.status !== 'loading') return;
+      image.onload = null;
+      image.onerror = null;
+      record.status = loaded ? 'ready' : 'failed';
+      if (!loaded) {
+        image.removeAttribute('src');
+        record.image = null;
+      }
+    };
+
+    if (typeof image.decode === 'function') {
+      image.src = this.sources[index];
+      let decoding: Promise<void>;
+      try {
+        decoding = image.decode();
+      } catch {
+        settle(false);
+        return;
+      }
+      void decoding.then(
+        () => settle(image.naturalWidth > 0),
+        () => settle(false),
+      );
+      return;
+    }
+
+    image.onload = () => settle(image.naturalWidth > 0);
+    image.onerror = () => settle(false);
+    image.src = this.sources[index];
+    if (image.complete) settle(image.naturalWidth > 0);
+  }
+
+  private release(index: number): void {
+    const record = this.records.get(index);
+    if (!record) return;
+    if (record.image) {
+      record.image.onload = null;
+      record.image.onerror = null;
+      record.image.removeAttribute('src');
+      record.image = null;
+    }
+    this.records.delete(index);
+  }
 }
 
 export function HomeHeroSequence({
@@ -42,97 +114,91 @@ export function HomeHeroSequence({
   playAnimation = true,
 }: HomeHeroSequenceProps) {
   const finalFrame = HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1];
-  const [frameSource, setFrameSource] = useState<string | null>(() =>
-    playAnimation ? null : finalFrame
+  const [frameSource, setFrameSource] = useState(() =>
+    playAnimation ? HOME_HERO_FRAME_SOURCES[0] : finalFrame
   );
   const reducedMotion = useRef(prefersReducedMotion()).current;
-  const hasPlayed = useRef(false);
   const hasFinished = useRef(false);
   const hasSignaledCompletion = useRef(false);
   const onCompleteRef = useRef(onComplete);
+  const finalImageUrlRef = useRef(finalImageUrl);
   onCompleteRef.current = onComplete;
-  const preloadCache = useRef<{
-    finalImageUrl: string;
-    promise: Promise<boolean[]>;
-    images: HTMLImageElement[];
-  } | null>(null);
+  finalImageUrlRef.current = finalImageUrl;
 
   useEffect(() => {
     if (!playAnimation) {
       setFrameSource(finalFrame);
       return;
     }
-    if (hasPlayed.current || hasFinished.current) return;
+    if (hasFinished.current) return;
+
+    let cancelled = false;
+    let animationFrame = 0;
+    let frameIndex = 0;
+    let nextFrameAt: number | null = null;
+    let displayedFrame = false;
+    const sources = reducedMotion ? [finalFrame] : HOME_HERO_FRAME_SOURCES;
+    const loader = new HomeHeroFrameLoader(sources);
 
     const signalCompletion = () => {
       if (hasSignaledCompletion.current) return;
       hasSignaledCompletion.current = true;
+      hasFinished.current = true;
+      loader.releaseAll();
       onCompleteRef.current?.();
     };
 
-    let cancelled = false;
-    let animationFrame = 0;
-    let startTime: number | null = null;
-    let cached = preloadCache.current;
+    const finish = () => {
+      if (!displayedFrame) setFrameSource(finalImageUrlRef.current || finalFrame);
+      signalCompletion();
+    };
 
-    if (!cached) {
-      const images: HTMLImageElement[] = [];
-      const sources = reducedMotion
-        ? [HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1]]
-        : [...HOME_HERO_FRAME_SOURCES];
-      cached = {
-        finalImageUrl,
-        images,
-        promise: Promise.all(sources.map(source => preloadImage(source, images))),
-      };
-      preloadCache.current = cached;
-    }
-
-    cached.promise.then(results => {
+    const advance = (timestamp: number) => {
       if (cancelled) return;
-      if (results.some(loaded => !loaded)) {
-        setFrameSource(finalImageUrl || finalFrame);
-        hasFinished.current = true;
-        signalCompletion();
+      loader.preloadWindow(frameIndex);
+
+      if (frameIndex >= sources.length) {
+        finish();
         return;
       }
 
-      if (reducedMotion) {
-        hasPlayed.current = true;
-        hasFinished.current = true;
-        setFrameSource(HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1]);
-        signalCompletion();
-        return;
+      const status = loader.getStatus(frameIndex);
+      if (status === 'failed') {
+        frameIndex += 1;
+        nextFrameAt = timestamp;
+        loader.preloadWindow(frameIndex);
+      } else if (
+        status === 'ready' &&
+        (reducedMotion || nextFrameAt === null || timestamp >= nextFrameAt)
+      ) {
+        setFrameSource(sources[frameIndex]);
+        displayedFrame = true;
+        frameIndex += 1;
+        nextFrameAt = timestamp + HOME_HERO_FRAME_DURATION_MS;
+        loader.preloadWindow(frameIndex);
       }
 
-      hasPlayed.current = true;
-      const advance = (timestamp: number) => {
-        if (cancelled) return;
-        if (startTime === null) startTime = timestamp;
-        const frameIndex = Math.floor((timestamp - startTime) / HOME_HERO_FRAME_DURATION_MS);
-        if (frameIndex >= HOME_HERO_FRAME_SOURCES.length) {
-          hasFinished.current = true;
-          setFrameSource(HOME_HERO_FRAME_SOURCES[HOME_HERO_FRAME_SOURCES.length - 1]);
-          signalCompletion();
-          return;
-        }
-
-        setFrameSource(HOME_HERO_FRAME_SOURCES[frameIndex]);
-        animationFrame = window.requestAnimationFrame(advance);
-      };
+      if (frameIndex >= sources.length) {
+        finish();
+        return;
+      }
 
       animationFrame = window.requestAnimationFrame(advance);
-    });
+    };
+
+    loader.preloadWindow(0);
+    animationFrame = window.requestAnimationFrame(advance);
 
     return () => {
       cancelled = true;
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      loader.releaseAll();
     };
   }, [finalFrame, playAnimation, reducedMotion]);
 
   return (
     <img
-      src={frameSource ?? HOME_HERO_FRAME_SOURCES[0]}
+      src={frameSource}
       alt=""
       aria-hidden="true"
       draggable={false}

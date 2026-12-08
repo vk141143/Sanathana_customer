@@ -5,8 +5,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../lib/firebase';
 import { supabase } from '../lib/supabase';
 import { resolveCanonicalCustomer, type CanonicalCustomerIdentity } from '../lib/auth';
 import { calculateAllStreaks, localToday, type StreakCategory, type StreakResult } from '../services/streakEngine';
@@ -53,7 +51,7 @@ export function useStreakEngine(): UseStreakEngineResult {
   const refresh = useCallback(() => setRevision(v => v + 1), []);
   const today = localToday();
 
-  // Auth: Firebase first, Supabase fallback
+  // Streak data is scoped to the Supabase Auth session.
   useEffect(() => {
     let alive = true;
     const resolve = async () => {
@@ -65,9 +63,10 @@ export function useStreakEngine(): UseStreakEngineResult {
       }
     };
     void resolve();
-    const unsubFirebase = onAuthStateChanged(auth, () => void resolve());
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => void resolve());
-    return () => { alive = false; unsubFirebase(); subscription.unsubscribe(); };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      queueMicrotask(() => { if (alive) void resolve(); });
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
   }, []);
 
   // Load streaks + achievements whenever uid or revision changes

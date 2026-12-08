@@ -15,6 +15,7 @@ import { AlbumsScreen } from './pravachanalu/AlbumsScreen';
 import { TrackListScreen } from './pravachanalu/TrackListScreen';
 import { audioManager } from './audio/audioManager';
 import { MusicTextWizard } from './audio/musicUi';
+import { useAndroidBackHandler } from '../lib/androidBack';
 import './pravachanalu.css';
 
 export interface PravachanaluViewProps {
@@ -108,6 +109,12 @@ export function PravachanaluView({ onTabChange }: PravachanaluViewProps) {
 
   const handleBackToSpeakers = () => { setScreen('speakers'); window.scrollTo(0, 0); };
   const handleBackToAlbums = () => { setScreen('albums'); window.scrollTo(0, 0); };
+  useAndroidBackHandler(() => {
+    if (screen === 'tracks') handleBackToAlbums();
+    else if (screen === 'albums') handleBackToSpeakers();
+    else return false;
+    return true;
+  }, screen !== 'speakers', 700);
 
   return (
     <main className="pv-page">

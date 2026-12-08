@@ -5,24 +5,25 @@ import { SupabaseAlbum } from './useSupabaseAudio';
 import { AlbumArtwork, albumMatches, MusicCategory, MusicSkeleton, MusicTextWizard, TempleOutline } from './musicUi';
 
 interface Props {
+  chantContent?: React.ReactNode;
   albums: SupabaseAlbum[]; loading: boolean; error: string | null;
   onSelectAlbum: (album: SupabaseAlbum) => void; onBack: () => void; onRetry: () => void;
   search: string; onSearch: (value: string) => void;
   category: MusicCategory; onCategory: (value: MusicCategory) => void;
   categoryIcon: string; sharedIconVisible: boolean; animateEntrance: boolean;
 }
-export const AudioAlbumsScreen: React.FC<Props> = ({ albums, loading, error, onSelectAlbum, onBack, onRetry, search, onSearch, category, onCategory, categoryIcon, sharedIconVisible, animateEntrance }) => {
+export const AudioAlbumsScreen: React.FC<Props> = ({ chantContent, albums, loading, error, onSelectAlbum, onBack, onRetry, search, onSearch, category, onCategory, categoryIcon, sharedIconVisible, animateEntrance }) => {
   const [searchOpen, setSearchOpen] = useState(!!search);
   const reducedMotion = useReducedMotion();
   const animateOnEntry = useRef(animateEntrance).current;
   const animatedAlbums = useRef(new Set<string>());
   const initialised = useRef(false);
-  const categories: MusicCategory[] = ['All', ...(['Vishnu', 'Shiva', 'Devi', 'Rama', 'Krishna', 'Chants', 'Stotrams', 'Bhajans'] as MusicCategory[]).filter(c => albums.some(a => albumMatches(a, c as MusicCategory))) as MusicCategory[]];
+  const categories: MusicCategory[] = ['All', ...(['Vishnu', 'Shiva', 'Devi', 'Rama', 'Krishna', 'Chant', 'Stotrams', 'Bhajans'] as MusicCategory[]).filter(c => c === 'Chant' || albums.some(a => albumMatches(a, c as MusicCategory))) as MusicCategory[]];
   if (!categories.includes(category)) categories.push(category);
   const filtered = albums.filter(a => albumMatches(a, category) && [a.title, a.artist, a.description, ...a.tracks?.map(t => t.title) ?? []].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const categoryDescription: Partial<Record<MusicCategory, string>> = {
     All: 'Sacred collections for prayer and reflection.',
-    Chants: 'Mantras and invocations for a focused mind.',
+    Chant: 'Mantras and invocations for a focused mind.',
     Stotrams: 'Traditional hymns in praise of the divine.',
     Bhajans: 'Devotional songs for prayer and reflection.',
   };
@@ -45,7 +46,7 @@ export const AudioAlbumsScreen: React.FC<Props> = ({ albums, loading, error, onS
     </div>
     {searchOpen && <label className="music-search"><Search size={19} /><input autoFocus type="search" aria-label="Search music albums" placeholder="Search albums or tracks" value={search} onChange={e => onSearch(e.target.value)} />{search && <button aria-label="Clear search" onClick={() => onSearch('')}><X size={18} /></button>}</label>}
     <div className="music-filters" aria-label="Album categories">{categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => onCategory(c)}><MusicTextWizard text={c} animate={category === c} /></button>)}</div>
-    {loading ? <MusicSkeleton /> : error ? <div className="music-empty" role="alert"><p>We couldn’t load your albums.</p><button className="music-primary" onClick={onRetry}>Try again</button></div> : <>
+    {category === 'Chant' ? chantContent : loading ? <MusicSkeleton /> : error ? <div className="music-empty" role="alert"><p>We couldnÃ¢â‚¬â„¢t load your albums.</p><button className="music-primary" onClick={onRetry}>Try again</button></div> : <>
       <p className="music-count">{filtered.length} {filtered.length === 1 ? 'collection' : 'collections'}</p>
       <div className="music-grid"><AnimatePresence>
         {filtered.map((album, index) => {

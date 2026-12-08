@@ -10,6 +10,7 @@ import { currentSnapshot, currentStreak, streakFromDates } from './sadhana/overv
 import { calculateDailyProgress } from '../services/sadhana/SadhanaProgressEngine';
 import type { SadhanaProgress } from '../services/sadhana/progressTypes';
 import { useUnifiedSadhana } from './sadhana/UnifiedSadhanaContext';
+import { phase2Features } from '../lib/phase2Features';
 import { fetchActiveSadhanaPractices, getPracticeTarget, type PracticeCategory, type SadhanaPractice } from '../services/sadhana/practiceCatalog';
 import { buildMonthCalendar, dateInTimezone, shiftDate, shiftMonth, weightedCompletion } from './sadhana/dashboard';
 import type { CategoryStreak } from '../services/sadhana/integration/contracts';
@@ -134,7 +135,9 @@ export const SadhanaTracker: React.FC<SadhanaTrackerProps> = ({ user, tasks, onR
     ...(periodSnapshot?.daily ?? []),
   ].map(day => [day.date, day])).values()];
   const confirmedStreak = (category: CategoryKey | 'sadhana'): CategoryStreak | undefined =>
-    unified.snapshot?.streaks.find(item => item.kind === category);
+    phase2Features.streaks
+      ? unified.snapshot?.streaks.find(item => item.kind === category)
+      : undefined;
   const completedMeditation = (data.meditation?.sessions ?? []).filter(session => session.status === 'completed');
   const savedSessions = (category: Exclude<CategoryKey, 'meditation'>) =>
     data.practiceHistory?.[category]?.sessions.filter(session => session.status === 'completed') ?? [];
@@ -202,23 +205,30 @@ export const SadhanaTracker: React.FC<SadhanaTrackerProps> = ({ user, tasks, onR
       mantra: typeof todayFlags.mantra === 'boolean' ? todayFlags.mantra : undefined,
       gratitude: savedHistoryAvailable('gratitude') ? todayFlags.gratitude : undefined,
     });
-  const dailyStreak = confirmedStreak('sadhana')?.current ?? currentStreak(data.progress);
+  const dailyStreak = phase2Features.streaks
+    ? confirmedStreak('sadhana')?.current ?? currentStreak(data.progress)
+    : null;
   const categoryStreakValue = (category: CategoryKey, dates: string[], hasSource: boolean) =>
-    confirmedStreak(category)?.current ?? (hasSource ? streakFromDates(dates, today) : null);
+    phase2Features.streaks
+      ? confirmedStreak(category)?.current ?? (hasSource ? streakFromDates(dates, today) : null)
+      : null;
   const categoryStreakSource = (category: CategoryKey) => {
     if (confirmedStreak(category)) return 'Server-confirmed';
     if (category === 'meditation' && data.meditation) return 'From loaded session history';
     if (category !== 'meditation' && savedHistoryAvailable(category)) return 'From saved customer activity';
     return 'Unavailable';
   };
-  const categoryLongestValue = (category: CategoryKey) => confirmedStreak(category)?.longest ?? null;
+  const categoryLongestValue = (category: CategoryKey) =>
+    phase2Features.streaks ? confirmedStreak(category)?.longest ?? null : null;
   const lastRecordedDate = (dates: string[]) => dates.filter(date => date <= today).sort().at(-1) ?? null;
   const totalCompletedToday = confirmedDay
     ? ['meditation', 'japa', 'mantra', 'gratitude'].filter(category => confirmedDay.categories[category as CategoryKey].complete).length
     :
     (['meditation', 'japa', 'mantra', 'gratitude'] as const).filter(category => todayFlags[category] === true).length;
   const pendingPractices = Math.max(0, 4 - totalCompletedToday);
-  const milestoneFor = (streak: number | null) => [3, 7, 14, 21, 30, 50, 100, 365].find(value => value > (streak ?? 0)) ?? null;
+  const milestoneFor = (streak: number | null) => phase2Features.streaks
+    ? [3, 7, 14, 21, 30, 50, 100, 365].find(value => value > (streak ?? 0)) ?? null
+    : null;
 
   const categoryCards = useMemo(() => {
     const medTarget = practiceMap.meditation ? getPracticeTarget(practiceMap.meditation) : null;
@@ -334,7 +344,7 @@ export const SadhanaTracker: React.FC<SadhanaTrackerProps> = ({ user, tasks, onR
     </section>
     <div className="sadhana-overview">
       <p className="sadhana-intention">Small acts of devotion. A deeper connection.</p>
-      <div className="sadhana-shortcuts"><button onClick={openProgress}><ChartNoAxesCombined size={19}/><span>My Progress</span><ChevronRight size={16}/></button><button onClick={() => onTabChange('achievements')}><Award size={19}/><span>Achievements</span><ChevronRight size={16}/></button></div>
+      <div className="sadhana-shortcuts"><button onClick={openProgress}><ChartNoAxesCombined size={19}/><span>My Progress</span><ChevronRight size={16}/></button>{phase2Features.achievements && <button onClick={() => onTabChange('achievements')}><Award size={19}/><span>Achievements</span><ChevronRight size={16}/></button>}</div>
     </div>
   </>;
 
@@ -374,8 +384,8 @@ export const SadhanaTracker: React.FC<SadhanaTrackerProps> = ({ user, tasks, onR
       {view === 'monthly' && <section className="sadhana-panel sadhana-chart-panel"><div className="sadhana-chart-header"><button aria-label="Previous month" onClick={() => setCalendarMonth(shiftMonth(calendarMonth, -1))}><ChevronLeft/></button><h2>{calendarMonth}</h2><button aria-label="Next month" disabled={calendarMonth >= today.slice(0, 7)} onClick={() => setCalendarMonth(shiftMonth(calendarMonth, 1))}><ChevronRight/></button></div><div className="journey-heatmap">{monthCells.map(cell => { const day = periodSnapshot?.daily.find(day => day.date === cell.date); return <div key={cell.date} className={cell.inMonth ? '' : 'outside'} title={`${cell.date}: ${day ? `${day.completionPercent}%` : 'No confirmed details'}`} style={{background: day ? `rgba(196,161,85,${0.08 + day.completionPercent / 150})` : undefined}}><span>{Number(cell.date.slice(-2))}</span><small>{day ? `${day.completionPercent}%` : '\u2014'}</small></div>; })}</div></section>}
       <section className="progress-section"><h2>Practice performance</h2><div className="sadhana-category-grid">{categoryCards.map(card => { const Icon = categoryIcons[card.key]; return <article className="sadhana-category-card" key={card.key}><Icon size={21}/><h3>{card.title}</h3>{view === 'daily' ? <><strong>{card.value}</strong><p>{card.metric}</p></> : <><strong>{completePeriod ? periodDays.filter(day => day.categories[card.key].complete).length : '\u2014'}</strong><p>Active days</p></>}{card.key === 'scripture_reading' && <small>Tracked separately</small>}</article>; })}</div></section>
       {view !== 'monthly' && <section className="sadhana-panel journey-timeline"><h2>{view === 'daily' ? 'Daily activity' : 'Recent activity'}</h2>{timeline.length ? <ul>{timeline.map(item => <li key={item.id}><span>{categoryLabels[item.category]}</span><time dateTime={item.at}>{new Intl.DateTimeFormat(undefined, {timeZone: timezone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}).format(new Date(item.at))}</time></li>)}</ul> : <p>{data.errors.length ? 'Progress details are temporarily unavailable.' : 'Your Sadhana journey starts here.'}</p>}</section>}
-      {view !== 'weekly' && <section className="sadhana-panel journey-streaks"><h2>Your streaks</h2><div>{(['sadhana', ...allCategoryKeys] as const).map(key => {const streak = confirmedStreak(key); return <article key={key}><strong>{key === 'sadhana' ? 'Daily Sadhana' : categoryLabels[key]}</strong><span>{streak ? `${streak.current} current / ${streak.longest} longest` : '\u2014'}</span></article>; })}</div></section>}
-      {view !== 'weekly' && <section className="sadhana-panel journey-achievements"><h2>Achievements</h2>{achievements.length ? achievements.slice(0, 4).map(item => <article key={item.id}><Award size={20}/><strong>{item.name}</strong><time dateTime={item.unlockedAt}>{new Date(item.unlockedAt).toLocaleDateString()}</time></article>) : <p>Your milestones will appear here as they are unlocked.</p>}</section>}
+      {phase2Features.streaks && view !== 'weekly' && <section className="sadhana-panel journey-streaks"><h2>Your streaks</h2><div>{(['sadhana', ...allCategoryKeys] as const).map(key => {const streak = confirmedStreak(key); return <article key={key}><strong>{key === 'sadhana' ? 'Daily Sadhana' : categoryLabels[key]}</strong><span>{streak ? `${streak.current} current / ${streak.longest} longest` : '\u2014'}</span></article>; })}</div></section>}
+      {phase2Features.achievements && view !== 'weekly' && <section className="sadhana-panel journey-achievements"><h2>Achievements</h2>{achievements.length ? achievements.slice(0, 4).map(item => <article key={item.id}><Award size={20}/><strong>{item.name}</strong><time dateTime={item.unlockedAt}>{new Date(item.unlockedAt).toLocaleDateString()}</time></article>) : <p>Your milestones will appear here as they are unlocked.</p>}</section>}
       </>}
     </div>
   </div>;

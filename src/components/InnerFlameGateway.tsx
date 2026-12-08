@@ -11,16 +11,14 @@ const ACTION_ICONS: Record<string, string> = {
   read: '/assets/inner-flame/scripture.png',
   gratitude: '/assets/inner-flame/gratitude.png',
   music: '/assets/inner-flame/music.png',
-  sadhana: '/assets/inner-flame/sadhana.png',
 };
 
 const PATHS = [
   { id: 'meditate', label: 'MEDITATE', name: 'Meditation', sub: 'Calm the mind', x: 0, y: -108 },
-  { id: 'chant', label: 'CHANT', name: 'Chant', sub: 'Japa & Mantra', x: -98, y: -54 },
-  { id: 'read', label: 'READ', name: 'Scripture', sub: 'Sacred wisdom', x: 98, y: -54 },
-  { id: 'gratitude', label: 'GRATITUDE', name: 'Gratitude', sub: 'Give thanks', x: -98, y: 54 },
-  { id: 'music', label: 'MUSIC', name: 'Music', sub: 'Divine melodies', x: 98, y: 54 },
-  { id: 'sadhana', label: 'SADHANA', name: 'Sadhana', sub: 'Continue practice', x: 0, y: 108 },
+  { id: 'chant', label: 'CHANT', name: 'Chant', sub: 'Japa & Mantra', x: -103, y: -34 },
+  { id: 'read', label: 'READ', name: 'Scripture', sub: 'Sacred wisdom', x: 103, y: -34 },
+  { id: 'gratitude', label: 'GRATITUDE', name: 'Gratitude', sub: 'Give thanks', x: -64, y: 88 },
+  { id: 'music', label: 'MUSIC', name: 'Music', sub: 'Divine melodies', x: 64, y: 88 },
 ];
 
 type InteractionPhase = 'idle' | 'animating' | 'revealing' | 'open';

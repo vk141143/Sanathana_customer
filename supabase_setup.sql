@@ -53,10 +53,40 @@ DROP POLICY IF EXISTS "Admin insert banners" ON public.banner_images;
 DROP POLICY IF EXISTS "Admin update banners" ON public.banner_images;
 DROP POLICY IF EXISTS "Admin delete banners" ON public.banner_images;
 
+-- Reuse the repository's verified admin gate. If it is not installed, writes
+-- fail closed; this setup script does not create a new admin identity rule.
+CREATE OR REPLACE FUNCTION public.banner_admin_can_write()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  admin_id UUID;
+BEGIN
+  IF to_regprocedure('sadhana_xp.admin_actor(boolean,boolean)') IS NULL THEN
+    RETURN false;
+  END IF;
+
+  EXECUTE 'SELECT sadhana_xp.admin_actor(true, false)' INTO admin_id;
+  RETURN admin_id IS NOT NULL;
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    RETURN false;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.banner_admin_can_write() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.banner_admin_can_write() TO anon, authenticated;
+
 CREATE POLICY "Public read all banners" ON public.banner_images FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "Admin insert banners" ON public.banner_images FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Admin update banners" ON public.banner_images FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Admin delete banners" ON public.banner_images FOR DELETE TO anon, authenticated USING (true);
+CREATE POLICY "Admin insert banners" ON public.banner_images FOR INSERT TO authenticated
+  WITH CHECK (public.banner_admin_can_write());
+CREATE POLICY "Admin update banners" ON public.banner_images FOR UPDATE TO authenticated
+  USING (public.banner_admin_can_write()) WITH CHECK (public.banner_admin_can_write());
+CREATE POLICY "Admin delete banners" ON public.banner_images FOR DELETE TO authenticated
+  USING (public.banner_admin_can_write());
 
 -- ============================================
 -- TABLE 2: daily_quotes (changes daily)
@@ -118,9 +148,13 @@ DROP POLICY IF EXISTS "Allow delete from banners" ON storage.objects;
 DROP POLICY IF EXISTS "Allow update banners" ON storage.objects;
 
 CREATE POLICY "Public read banners" ON storage.objects FOR SELECT USING (bucket_id = 'banners');
-CREATE POLICY "Allow upload to banners" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'banners');
-CREATE POLICY "Allow update banners" ON storage.objects FOR UPDATE TO anon, authenticated USING (bucket_id = 'banners');
-CREATE POLICY "Allow delete from banners" ON storage.objects FOR DELETE TO anon, authenticated USING (bucket_id = 'banners');
+CREATE POLICY "Allow upload to banners" ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'banners' AND public.banner_admin_can_write());
+CREATE POLICY "Allow update banners" ON storage.objects FOR UPDATE TO authenticated
+  USING (bucket_id = 'banners' AND public.banner_admin_can_write())
+  WITH CHECK (bucket_id = 'banners' AND public.banner_admin_can_write());
+CREATE POLICY "Allow delete from banners" ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'banners' AND public.banner_admin_can_write());
 
 -- ============================================
 -- VERIFY

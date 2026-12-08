@@ -1,0 +1,29 @@
+[
+  {
+    "screen": "reader",
+    "width": 320,
+    "height": 740,
+    "overflow": false,
+    "content": 2712,
+    "brokenImages": [],
+    "errors": []
+  },
+  {
+    "screen": "reader",
+    "width": 430,
+    "height": 932,
+    "overflow": false,
+    "content": 2712,
+    "brokenImages": [],
+    "errors": []
+  },
+  {
+    "screen": "reader",
+    "width": 800,
+    "height": 1280,
+    "overflow": false,
+    "content": 2712,
+    "brokenImages": [],
+    "errors": []
+  }
+]

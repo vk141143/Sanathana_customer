@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
+import { supabase } from '../../lib/supabase';
 import { customerXp, retryCustomerXp } from '../../services/customerXp';
 import type { CustomerXpSummary } from '../../../server/sadhanaXp/summary';
 
@@ -30,24 +29,36 @@ export function CustomerXpPanel() {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let generation = 0, disposed = false;
-    const refresh = async () => {
-      const current = ++generation, uid = auth.currentUser?.uid ?? null;
+    const refresh = async (sessionUid?: string | null) => {
+      const current = ++generation;
+      let uid = sessionUid;
+      if (uid === undefined) {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) {
+          if (!disposed && current === generation) setState({ uid: null, summary: null, message: 'Your sign-in could not be restored.' });
+          return;
+        }
+        uid = session?.user.id ?? null;
+      }
       setState({ uid, summary: null, message: uid ? 'Loading your XP…' : 'Sign in to see your XP.' });
       if (!uid) return;
       try {
         const summary = await customerXp.summary();
-        if (!disposed && current === generation && auth.currentUser?.uid === uid) setState({ uid, summary, message: '' });
+        if (!disposed && current === generation) setState({ uid, summary, message: '' });
       } catch {
-        if (!disposed && current === generation && auth.currentUser?.uid === uid) setState({ uid, summary: null, message: 'XP is temporarily unavailable. Your saved practices are unchanged.' });
+        if (!disposed && current === generation) setState({ uid, summary: null, message: 'XP is temporarily unavailable. Your saved practices are unchanged.' });
       }
     };
-    const unsubscribe = onAuthStateChanged(auth, () => void refresh());
+    void refresh();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      queueMicrotask(() => { if (!disposed) void refresh(session?.user.id ?? null); });
+    });
     const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
     window.addEventListener('customer-xp-progress', visible);
     window.addEventListener('focus', visible);
     document.addEventListener('visibilitychange', visible);
     const timer = window.setInterval(visible, 60000);
-    return () => { disposed = true; generation++; unsubscribe(); window.clearInterval(timer); window.removeEventListener('customer-xp-progress', visible); window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible); };
+    return () => { disposed = true; generation++; subscription.unsubscribe(); window.clearInterval(timer); window.removeEventListener('customer-xp-progress', visible); window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible); };
   }, [revision]);
   return <><div className="customer-xp-content">{state.summary ? <CustomerXpContent summary={state.summary}/> : <p className="sadhana-notice" role="status">{state.message}</p>}</div>
     {state.uid && <button className="sadhana-link-button" onClick={async () => { await retryCustomerXp(state.uid!); setRevision(value => value + 1); }}>Refresh XP and check pending practices</button>}</>;

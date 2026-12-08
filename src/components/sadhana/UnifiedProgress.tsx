@@ -5,6 +5,7 @@ import { sourceKey } from '../../services/sadhana/integration/client';
 import { submissionPresentation } from '../../services/sadhana/integration/adapters';
 import { dateInTimezone, shiftCalendarDate } from '../../services/sadhana/integration/timezone';
 import { useUnifiedSadhana } from './UnifiedSadhanaContext';
+import { useAndroidBackHandler } from '../../lib/androidBack';
 
 const labels = { meditation: 'Meditation', japa: 'Japa', mantra: 'Mantra', gratitude: 'Gratitude', scripture_reading: 'Scripture Reading', sadhana: 'Daily Sadhana', visit: 'App visits' };
 export function IntegrationNotice() {
@@ -36,16 +37,16 @@ export function ConfirmedConsistencyCard({ snapshot }: { snapshot: ProgressSnaps
     <h2>Daily Sadhana</h2>
     <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
       <div style={{ flex: 1, background: 'rgba(212,168,95,0.06)', border: '1px solid rgba(212,168,95,0.14)', borderRadius: 10, padding: '8px 10px' }}>
-        <span style={{ display: 'block', fontSize: 9, letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>CURRENT STREAK</span>
-        <strong style={{ display: 'block', fontSize: 15, color: '#F0D6A4', fontWeight: 700 }}>{sadhanaStreak?.current ?? 0} days</strong>
+        <span style={{ display: 'block', fontSize: 'var(--font-meta)', letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>CURRENT STREAK</span>
+        <strong style={{ display: 'block', fontSize: 'var(--font-body)', color: '#F0D6A4', fontWeight: 700 }}>{sadhanaStreak?.current ?? 0} days</strong>
       </div>
       <div style={{ flex: 1, background: 'rgba(212,168,95,0.06)', border: '1px solid rgba(212,168,95,0.14)', borderRadius: 10, padding: '8px 10px' }}>
-        <span style={{ display: 'block', fontSize: 9, letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>LONGEST STREAK</span>
-        <strong style={{ display: 'block', fontSize: 15, color: '#F0D6A4', fontWeight: 700 }}>{sadhanaStreak?.longest ?? 0} days</strong>
+        <span style={{ display: 'block', fontSize: 'var(--font-meta)', letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>LONGEST STREAK</span>
+        <strong style={{ display: 'block', fontSize: 'var(--font-body)', color: '#F0D6A4', fontWeight: 700 }}>{sadhanaStreak?.longest ?? 0} days</strong>
       </div>
       <div style={{ flex: 1, background: 'rgba(212,168,95,0.06)', border: '1px solid rgba(212,168,95,0.14)', borderRadius: 10, padding: '8px 10px' }}>
-        <span style={{ display: 'block', fontSize: 9, letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>CONSISTENCY</span>
-        <strong style={{ display: 'block', fontSize: 15, color: '#F0D6A4', fontWeight: 700 }}>{snapshot.consistencyDays} days</strong>
+        <span style={{ display: 'block', fontSize: 'var(--font-meta)', letterSpacing: '0.1em', color: '#A6834D', marginBottom: 3 }}>CONSISTENCY</span>
+        <strong style={{ display: 'block', fontSize: 'var(--font-body)', color: '#F0D6A4', fontWeight: 700 }}>{snapshot.consistencyDays} days</strong>
       </div>
     </div>
   </section>;
@@ -112,6 +113,11 @@ export function AchievementQueue() {
   }, [item?.id]);
   if (!item) return null;
   const acknowledge = async () => { if (busy) return; setBusy(true); await client.acknowledge(item.id); setBusy(false); };
+  useAndroidBackHandler(() => {
+    if (!item) return false;
+    if (!busy) void acknowledge();
+    return true;
+  }, !!item, 900);
   const artwork = item.artworkReference && (/^https:\/\//.test(item.artworkReference) || /^\/(?!\/)/.test(item.artworkReference)) ? item.artworkReference : null;
   return <div className="unified-achievement-overlay"><div ref={dialog} className="unified-achievement" role="dialog" aria-modal="true" aria-labelledby="unlock-title" aria-describedby="unlock-description" tabIndex={-1} onKeyDown={event => {
     if (event.key === 'Tab') { event.preventDefault(); if (busy) dialog.current?.focus(); else button.current?.focus(); }

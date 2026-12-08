@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { supabase } from '../../lib/supabase';
 import {
   ArrowLeft, Award, BookOpen, Check, CircleHelp, Flame, Flower2, Heart,
   RefreshCw, Sparkles,
 } from 'lucide-react';
-import { auth } from '../../lib/firebase';
 import { customerXp, customerXpEnabled } from '../../services/customerXp';
 import {
   DAILY_COMPLETION_THRESHOLD, MANTRA_MIN_LISTEN_RATIO, PRACTICE_WEIGHTS,
@@ -81,7 +80,16 @@ function useProgressData() {
 
   const refresh = useCallback(() => setRevision(value => value + 1), []);
 
-  useEffect(() => onAuthStateChanged(auth, account => setUid(account?.uid ?? null)), []);
+  useEffect(() => {
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      queueMicrotask(() => { if (active) setUid(session?.user.id ?? null); });
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (active) setUid(error ? null : data.session?.user.id ?? null);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     let active = true;

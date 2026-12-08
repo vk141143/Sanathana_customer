@@ -15,6 +15,7 @@ export interface AudioCache {
 }
 
 export interface SarvamTtsDependencies {
+  enabled?: boolean;
   verifyIdToken(token: string): Promise<string>;
   getPublishedSloka(slokaId: string): Promise<{ jsonUrl: string } | null>;
   fetchSlokaJson(jsonUrl: string): Promise<unknown>;
@@ -59,6 +60,10 @@ export function createTranslationAudioHandler(
     authorization: string | undefined,
     body: unknown,
   ): Promise<TranslationAudioResponse> => {
+    if (!dependencies.enabled) {
+      return { statusCode: 503, body: { error: 'Translation audio is unavailable in this release.' } };
+    }
+
     const tokenMatch = authorization?.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
       return { statusCode: 401, body: { error: 'Sign in to listen to translations.' } };

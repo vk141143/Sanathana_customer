@@ -5,6 +5,7 @@ import {
 import { useUnifiedSadhana } from './UnifiedSadhanaContext';
 import { useSadhanaOverview } from './useSadhanaOverview';
 import { SpiritualGrowthPanel } from './SpiritualGrowthPanel';
+import { phase2Features } from '../../lib/phase2Features';
 import { ConfirmedOverview, ConfirmedJourney } from './UnifiedProgress';
 import { buildMonthCalendar, dateInTimezone, shiftDate, shiftMonth } from './dashboard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -85,7 +86,7 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
     return { cat, label: categoryLabels[cat], Icon, todayDone, totalSessions, dates };
   });
 
-  const streakRows = [
+  const streakRows = phase2Features.streaks ? [
     { key: 'sadhana', label: 'Daily Sadhana', current: data.progress?.current_streak ?? null, longest: data.progress?.longest_streak ?? null },
     ...practiceCards.map(card => {
       const sorted = [...card.dates].filter(d => d <= today).sort();
@@ -94,7 +95,7 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
       while (sorted.includes(cursor)) { streak++; cursor = shiftDate(cursor, -1); }
       return { key: card.cat, label: card.label, current: streak || null, longest: null };
     }),
-  ];
+  ] : [];
 
   return (
     <main className="premium-progress-page">
@@ -109,7 +110,7 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
       </header>
 
       {/* Streaks */}
-      <section className="premium-streaks" aria-labelledby="streak-title">
+      {phase2Features.streaks && <section className="premium-streaks" aria-labelledby="streak-title">
         <div className="premium-section-label" id="streak-title">DAY STREAKS</div>
         <div className="premium-streak-row">
           {streakRows.map(row => (
@@ -120,10 +121,10 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
             </div>
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* Spiritual Growth Panel (non-XP) */}
-      <SpiritualGrowthPanel/>
+      {(phase2Features.xp || phase2Features.streaks) && <SpiritualGrowthPanel/>}
 
       {/* Period tabs */}
       <nav className="premium-period-tabs" role="tablist" aria-label="Progress period">
@@ -149,9 +150,9 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
                     <strong>{label}</strong>
                     <span>{todayDone ? 'Completed today' : 'Not yet completed'}{cat === 'scripture_reading' ? ' · separate from weighted Sadhana' : ''}</span>
                   </div>
-                  <div className="premium-practice-xp">
+                  {phase2Features.xp && <div className="premium-practice-xp">
                     <strong>{todayDone ? '✦' : '◇'}</strong>
-                  </div>
+                  </div>}
                 </article>
               ))}
             </div>
@@ -209,12 +210,11 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
           </section>
         )}
 
-        {/* Milestones */}
-        <section className="premium-section" aria-labelledby="milestones-title">
+        {phase2Features.achievements && <section className="premium-section" aria-labelledby="milestones-title">
           <div className="premium-section-heading">
             <div><span className="premium-section-label">MILESTONES OF DEVOTION</span><h2 id="milestones-title">Achievements</h2></div>
           </div>
-          {unified.snapshot?.achievements.length ? (
+          {phase2Features.achievements && unified.snapshot?.achievements.length ? (
             <div className="progress-achievement-grid">
               {unified.snapshot.achievements.slice(0, 4).map(item => (
                 <article className="progress-achievement sadhana-panel" key={item.id}>
@@ -228,7 +228,7 @@ export function SpiritualProgressDashboard({ onBack, initialPeriod = 'daily' }: 
           ) : (
             <p className="premium-muted">Your milestones will appear here as they are unlocked.</p>
           )}
-        </section>
+        </section>}
       </div>
     </main>
   );

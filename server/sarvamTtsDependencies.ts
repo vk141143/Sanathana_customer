@@ -1,8 +1,7 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { createClient } from '@supabase/supabase-js';
 import { createAudioCache } from './audioCache';
 import { synthesizeSarvamAudio } from './sarvamTts';
+import { phase2Features } from '../src/lib/phase2Features';
 import {
   SarvamTtsConfigurationError,
   type AudioCache,
@@ -48,28 +47,26 @@ export function createSarvamTtsDependencies(
     throw new SarvamTtsConfigurationError('Cloudflare R2 audio cache configuration is incomplete.');
   }
   const audioCache: AudioCache = createAudioCache(environment);
+  const supabaseClient = () => {
+    const url = environment.SUPABASE_URL ?? environment.VITE_SUPABASE_URL;
+    const anonKey = environment.SUPABASE_ANON_KEY ?? environment.VITE_SUPABASE_ANON_KEY;
+    if (!url || !anonKey) {
+      throw new SarvamTtsConfigurationError('Supabase public server configuration is incomplete.');
+    }
+    return createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  };
 
   return {
+    enabled: phase2Features.sarvamTts && environment.SARVAM_TTS_API_ENABLED === 'true',
     verifyIdToken: async token => {
-      const projectId = environment.FIREBASE_PROJECT_ID ?? environment.VITE_FIREBASE_PROJECT_ID;
-      if (!projectId) {
-        throw new SarvamTtsConfigurationError('Firebase project ID is not configured on the server.');
-      }
-      const firebaseApp = getApps().find(item => item.name === 'sarvam-tts')
-        ?? initializeApp({ projectId }, 'sarvam-tts');
-      const decodedToken = await getAuth(firebaseApp).verifyIdToken(token);
-      return decodedToken.uid;
+      const { data, error } = await supabaseClient().auth.getUser(token);
+      if (error || !data.user) throw new Error('Supabase sign-in could not be verified.');
+      return data.user.id;
     },
     getPublishedSloka: async slokaId => {
-      const supabaseUrl = environment.VITE_SUPABASE_URL;
-      const supabaseAnonKey = environment.VITE_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseAnonKey) {
-        throw new SarvamTtsConfigurationError('Supabase public server configuration is incomplete.');
-      }
-      const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data, error } = await supabase
+      const { data, error } = await supabaseClient()
         .from('slokas')
         .select('json_url')
         .eq('id', slokaId)

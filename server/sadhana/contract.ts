@@ -1,6 +1,6 @@
 import type { AchievementUnlock, ActivitySubmissionRequest, Category, ConfirmedCompletion, ProgressSnapshot, ReadingUnit } from '../../src/services/sadhana/integration/contracts';
 
-export interface VerifiedCustomer { uid: string; firebaseProjectId: string }
+export interface VerifiedCustomer { uid: string; authProvider: 'supabase' }
 export interface RewardConfiguration {
   version: string;
   approved: boolean;

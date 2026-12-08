@@ -151,7 +151,7 @@ export const PravachanaPlayerScreen: React.FC<Props> = ({
         <div style={{ marginTop:'auto', textAlign:'center', paddingTop:14 }}>
           <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
             <span style={{ display:'block', width:24, height:1, background:`linear-gradient(90deg,transparent,rgba(201,151,58,0.35))` }} />
-            <p style={{ fontSize:8, letterSpacing:'0.26em', color:`rgba(201,151,58,0.3)`, textTransform:'uppercase' }}>Listen · Reflect · Devote</p>
+            <p style={{ fontSize: 'var(--font-meta)', letterSpacing:'0.26em', color:`rgba(201,151,58,0.3)`, textTransform:'uppercase' }}>Listen · Reflect · Devote</p>
             <span style={{ display:'block', width:24, height:1, background:`linear-gradient(90deg,rgba(201,151,58,0.35),transparent)` }} />
           </div>
         </div>

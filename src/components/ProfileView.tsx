@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Bookmark, ChevronRight, LogOut, MessageCircle, Pencil, UserRound } from 'lucide-react';
+import { ArrowLeft, BookOpen, Bookmark, ChevronRight, LogOut, MessageCircle, Pencil, Trash2, UserRound } from 'lucide-react';
 import gsap from 'gsap';
 import type { UserProfile, NavTab, Verse } from '../types';
 import { ContactView } from './ContactView';
+import { useAndroidBackHandler } from '../lib/androidBack';
 import { TextWizard } from './journey/TextWizard';
 
 interface ProfileViewProps {
@@ -10,20 +11,25 @@ interface ProfileViewProps {
   verses: Verse[];
   onTabChange: (tab: NavTab) => void;
   onSignOut: () => void | Promise<void>;
+  onDeleteAccount: () => Promise<void>;
   onRemoveBookmark: (verseId: string) => void;
 }
 
-type ProfileScreen = 'profile' | 'bookmarks' | 'contact' | 'signout';
+type ProfileScreen = 'profile' | 'bookmarks' | 'contact' | 'signout' | 'delete-account';
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   verses,
   onSignOut,
+  onDeleteAccount,
   onRemoveBookmark,
 }) => {
   const [screen, setScreen] = useState<ProfileScreen>('profile');
   const [signOutBusy, setSignOutBusy] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const transitionBusy = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const sweepRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -96,6 +102,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         setScreen(nextScreen);
       }, [], 0.98);
   };
+  useAndroidBackHandler(() => {
+    if (screen === 'profile') return false;
+    transitionTo('profile', 'reverse');
+    return true;
+  }, screen !== 'profile', 700);
 
   useLayoutEffect(() => {
     if (previousScreen.current === screen) return;
@@ -131,6 +142,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const returnToProfile = () => transitionTo('profile', 'reverse');
   const showScreen = (nextScreen: ProfileScreen) => {
     if (nextScreen === 'signout') setSignOutError('');
+    if (nextScreen === 'delete-account') {
+      setDeleteConfirmed(false);
+      setDeleteError('');
+    }
     transitionTo(nextScreen, 'forward');
   };
 
@@ -143,6 +158,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : 'Unable to sign out. Please try again.');
       setSignOutBusy(false);
+    }
+  };
+
+  const confirmAccountDeletion = async () => {
+    if (deleteBusy || !deleteConfirmed) return;
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      await onDeleteAccount();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Account deletion could not be completed.');
+      setDeleteBusy(false);
     }
   };
 
@@ -173,20 +200,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] bg-[linear-gradient(180deg,rgba(18,9,4,.06)_0%,rgba(18,9,4,.14)_48%,rgba(15,8,4,.52)_100%)]" />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+18px)] pb-[calc(94px+env(safe-area-inset-bottom))]">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full tablet-page max-w-lg flex-col items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+18px)] pb-[calc(94px+env(safe-area-inset-bottom))]">
         <header className="flex shrink-0 flex-col items-center text-center">
           <img src="/lotus.png" alt="" className="h-7 w-9 object-contain drop-shadow-[0_0_8px_rgba(245,193,85,.55)]" />
           <h1 className="mt-0.5 font-garamond text-[30px] leading-8 text-[#f2d89a] drop-shadow-[0_2px_8px_rgba(0,0,0,.55)]">Harived</h1>
           <div className="mt-1 flex w-28 items-center gap-2 text-[#e2b95d]/90" aria-hidden="true">
             <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#e2b95d]/75" />
-            <span className="text-[10px]">❧</span>
+            <span className="text-[length:var(--font-meta)]">❧</span>
             <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#e2b95d]/75" />
           </div>
         </header>
 
         <section
           aria-label="Harived profile"
-          className="relative isolate flex h-[min(660px,49dvh)] min-h-[280px] w-full shrink-0 max-w-[410px] flex-col overflow-hidden rounded-[28px] border border-[#efc477]/45 bg-[rgba(83,51,27,.30)] shadow-[0_22px_60px_rgba(0,0,0,.38),0_0_34px_rgba(235,174,82,.16),inset_0_1px_0_rgba(255,239,195,.24),inset_0_-1px_0_rgba(225,170,91,.2)] backdrop-blur-[24px] backdrop-saturate-150"
+          className="relative isolate flex h-[min(660px,49dvh)] min-h-[280px] w-full shrink-0 tablet-profile-panel max-w-[410px] flex-col overflow-hidden rounded-[28px] border border-[#efc477]/45 bg-[rgba(83,51,27,.30)] shadow-[0_22px_60px_rgba(0,0,0,.38),0_0_34px_rgba(235,174,82,.16),inset_0_1px_0_rgba(255,239,195,.24),inset_0_-1px_0_rgba(225,170,91,.2)] backdrop-blur-[24px] backdrop-saturate-150"
         >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(145deg,rgba(255,229,177,.10)_0%,transparent_32%,rgba(211,153,76,.055)_100%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-[inherit]">
@@ -260,7 +287,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <span className="flex-1 font-garamond text-base font-semibold text-[#fff0d7]">{wizardText('My Bookmarks', 0.28)}</span>
                   <ChevronRight className="h-4 w-4 text-[#efc678]" aria-hidden="true" />
                 </button>
-                <button
+                {/* <button
                   type="button"
                   onClick={() => showScreen('contact')}
                   className="flex min-h-10 w-full items-center gap-3 rounded-[15px] border border-[#edbd68]/35 bg-[linear-gradient(105deg,rgba(196,132,52,.20),rgba(59,38,23,.32)_42%,rgba(35,24,17,.42))] px-3.5 text-left shadow-[inset_0_1px_0_rgba(255,232,186,.11),0_5px_14px_rgba(0,0,0,.16)] transition-colors hover:bg-[#a56a2e]/25 active:scale-[0.99]"
@@ -268,7 +295,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <MessageCircle className="h-5 w-5 text-[#ffcf69]" strokeWidth={1.7} aria-hidden="true" />
                   <span className="flex-1 font-garamond text-base font-semibold text-[#fff0d7]">{wizardText('Contact Us', 0.36)}</span>
                   <ChevronRight className="h-4 w-4 text-[#efc678]" aria-hidden="true" />
-                </button>
+                </button> */}
                 <button
                   type="button"
                   onClick={() => showScreen('signout')}
@@ -277,6 +304,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <LogOut className="h-5 w-5 text-[#ff795f]" strokeWidth={1.8} aria-hidden="true" />
                   <span className="flex-1 font-garamond text-base font-semibold text-[#ff9477]">{wizardText('Sign Out', 0.44)}</span>
                   <ChevronRight className="h-4 w-4 text-[#ff9477]" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => showScreen('delete-account')}
+                  className="flex min-h-10 w-full items-center gap-3 rounded-[15px] border border-[#ff7668]/35 bg-[linear-gradient(105deg,rgba(135,45,38,.22),rgba(62,29,25,.32)_48%,rgba(35,24,17,.42))] px-3.5 text-left shadow-[inset_0_1px_0_rgba(255,218,175,.08),0_5px_14px_rgba(0,0,0,.16)] transition-colors hover:bg-[#a44c3d]/20 active:scale-[0.99]"
+                >
+                  <Trash2 className="h-5 w-5 text-[#ff796d]" strokeWidth={1.8} aria-hidden="true" />
+                  <span className="flex-1 font-garamond text-base font-semibold text-[#ff9a8f]">{wizardText('Delete Account', 0.5)}</span>
+                  <ChevronRight className="h-4 w-4 text-[#ff9a8f]" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -290,7 +326,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <Bookmark className="h-6 w-6" strokeWidth={1.7} aria-hidden="true" />
                 </span>
                 <h2 className="mt-2 font-garamond text-xl font-semibold text-[#fff0cf]">{wizardText('My Bookmarks')}</h2>
-                <p className="mt-0.5 text-[11px] text-[#f1e0c3]/75">{wizardText('Your saved Slokas and content', 0.12)}</p>
+                <p className="mt-0.5 text-[length:var(--font-meta)] text-[#f1e0c3]/75">{wizardText('Your saved Slokas and content', 0.12)}</p>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1">
                 {user.bookmarks.length === 0 ? (
@@ -306,10 +342,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             <BookOpen className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <h3 className="truncate font-garamond text-[15px] font-semibold leading-5 text-[#fff0d7]">
+                            <h3 className="truncate font-garamond text-[length:var(--font-body)] font-semibold leading-5 text-[#fff0d7]">
                               {wizardText(verse ? 'Bhagavad Gita' : 'Saved scripture', rowDelay)}
                             </h3>
-                            <p className="truncate text-[10px] leading-4 text-[#e8d4b5]/75">
+                            <p className="truncate text-[length:var(--font-meta)] leading-4 text-[#e8d4b5]/75">
                               {wizardText(verse ? `Chapter ${verse.chapterNumber} · Sloka ${verse.verseNumber}` : 'Saved to your bookmarks', rowDelay + 0.08)}
                             </p>
                           </div>
@@ -333,8 +369,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {screen === 'contact' && (
             <ContactView
               embedded
-              userEmail={user.email ?? ''}
-              userName={user.name}
               onBack={returnToProfile}
             />
           )}
@@ -364,6 +398,50 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     onClick={returnToProfile}
                     disabled={signOutBusy}
+                    className="min-h-10 rounded-full border border-[#d9a14c]/55 bg-[rgba(84,52,25,.38)] px-5 font-garamond text-sm font-semibold text-[#f2d18a] transition-colors hover:bg-[#8e5e2c]/35 disabled:opacity-55"
+                  >
+                    {wizardText('Cancel', 0.32)}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {screen === 'delete-account' && (
+            <>
+              {renderSubpageControls()}
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-6 text-center">
+                <span className="grid h-[58px] w-[58px] place-items-center rounded-[15px] border border-[#ff7668]/55 bg-[rgba(94,35,22,.55)] text-[#ff8668] shadow-[0_0_22px_rgba(241,104,68,.22)]">
+                  <Trash2 className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <h2 className="mt-3 font-garamond text-xl font-semibold text-[#fff0cf]">{wizardText('Delete Account')}</h2>
+                <p className="mt-2 max-w-[280px] text-xs leading-5 text-[#f1e0c3]/80">
+                  {wizardText('This permanently deletes your account, profile, support tickets, saved activity, and push registrations. This action cannot be undone.', 0.12)}
+                </p>
+                <label className="mt-5 flex max-w-[280px] items-start gap-2 text-left text-xs leading-5 text-[#f1e0c3]/80">
+                  <input
+                    type="checkbox"
+                    checked={deleteConfirmed}
+                    onChange={event => setDeleteConfirmed(event.target.checked)}
+                    disabled={deleteBusy}
+                    className="mt-1 accent-[#ff796d]"
+                  />
+                  <span>I understand and want to permanently delete my account.</span>
+                </label>
+                {deleteError && <p role="alert" className="mt-4 text-sm text-[#ffb4ab]">{deleteError}</p>}
+                <div className="mt-5 flex w-full max-w-[250px] flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => { void confirmAccountDeletion(); }}
+                    disabled={!deleteConfirmed || deleteBusy}
+                    className="min-h-10 rounded-full border border-[#ff9070]/55 bg-[linear-gradient(90deg,#c9573c,#e56b48,#bf4f36)] px-5 font-garamond text-sm font-semibold text-[#fff3df] shadow-[0_5px_16px_rgba(196,72,48,.24)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-55"
+                  >
+                    {wizardText(deleteBusy ? 'Deleting…' : 'Permanently Delete', 0.24)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={returnToProfile}
+                    disabled={deleteBusy}
                     className="min-h-10 rounded-full border border-[#d9a14c]/55 bg-[rgba(84,52,25,.38)] px-5 font-garamond text-sm font-semibold text-[#f2d18a] transition-colors hover:bg-[#8e5e2c]/35 disabled:opacity-55"
                   >
                     {wizardText('Cancel', 0.32)}

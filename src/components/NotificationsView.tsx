@@ -1,21 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavTab } from '../types';
-import { supabase } from '../lib/supabase';
+import { listCustomerNotifications, type CustomerNotification } from '../services/customerNotifications';
 
 interface NotificationsViewProps {
   onTabChange: (tab: NavTab) => void;
-  userEmail?: string;
 }
 
-interface DBNotification {
-  id: string;
-  title: string;
-  body: string;
-  target_type: 'all' | 'individual';
-  target_user_ids: string[];
-  sent_at: string;
-  created_at: string;
-}
+type DBNotification = CustomerNotification;
+
+const SEEN_KEY = 'sanatana_seen_notif_ids';
+const PAGE_SIZE = 50;
+const getSeenIds = (): Set<string> => {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); }
+};
 
 /* ── Icons ── */
 const BellIcon = ({ size = 20, color = '#D4AF37' }: { size?: number; color?: string }) => (
@@ -64,7 +61,7 @@ const NotificationPopup: React.FC<{ item: DBNotification; onClose: () => void }>
     <div
       onClick={e => e.stopPropagation()}
       style={{
-        width: '100%', maxWidth: 430,
+        width: '100%', maxWidth: 'var(--notification-width, 430px)',
         maxHeight: '65vh',
         borderRadius: '20px 20px 0 0',
         background: 'linear-gradient(160deg, rgba(28,18,8,0.99), rgba(10,8,5,1))',
@@ -93,10 +90,10 @@ const NotificationPopup: React.FC<{ item: DBNotification; onClose: () => void }>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
             fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontSize: 16, fontWeight: 700, color: '#FFFFFF',
+            fontSize: 'var(--font-reading)', fontWeight: 700, color: '#FFFFFF',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>{item.title}</div>
-          <div style={{ fontSize: 11, color: '#A0A0A0', marginTop: 1 }}>
+          <div style={{ fontSize: 'var(--font-meta)', color: '#A0A0A0', marginTop: 1 }}>
             {new Date(item.sent_at).toLocaleString()} · {item.target_type === 'all' ? 'All Users' : 'Personal'}
           </div>
         </div>
@@ -120,7 +117,7 @@ const NotificationPopup: React.FC<{ item: DBNotification; onClose: () => void }>
 
       {/* Scrollable body */}
       <div style={{ overflowY: 'auto', padding: '14px 16px 28px', scrollbarWidth: 'none' }}>
-        <p style={{ fontSize: 13, color: '#CCCCCC', lineHeight: '21px', margin: 0 }}>
+        <p style={{ fontSize: 'var(--font-secondary)', color: '#CCCCCC', lineHeight: '21px', margin: 0 }}>
           {item.body}
         </p>
       </div>
@@ -186,17 +183,17 @@ const NotificationCard: React.FC<{ item: DBNotification; index: number; isNew: b
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
           <span style={{
             fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontSize: 14, fontWeight: 700, color: '#FFFFFF',
+            fontSize: 'var(--font-body)', fontWeight: 700, color: '#FFFFFF',
             flex: 1, marginRight: 6,
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>
             {item.title}
           </span>
-          <span style={{ fontSize: 10, color: '#B5B5B5', flexShrink: 0 }}>{timeLabel}</span>
+          <span style={{ fontSize: 'var(--font-meta)', color: '#B5B5B5', flexShrink: 0 }}>{timeLabel}</span>
         </div>
         <p style={{
-          fontSize: 11, color: '#C0C0C0',
-          lineHeight: '16px', margin: 0,
+          fontSize: 'var(--font-meta)', color: '#C0C0C0',
+          lineHeight: 1.5, margin: 0,
           display: '-webkit-box', WebkitLineClamp: 2,
           WebkitBoxOrient: 'vertical', overflow: 'hidden',
         }}>
@@ -215,97 +212,97 @@ const NotificationCard: React.FC<{ item: DBNotification; index: number; isNew: b
 };
 
 /* ── Main View ── */
-export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChange, userEmail }) => {
+export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChange }) => {
   const [notifications, setNotifications] = useState<DBNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [loadMoreError, setLoadMoreError] = useState('');
   const [error, setError] = useState('');
   const [headerVisible, setHeaderVisible] = useState(false);
   const [bellGlow, setBellGlow] = useState(1);
   const [selectedNotif, setSelectedNotif] = useState<DBNotification | null>(null);
-  const [seenIds, setSeenIds] = useState<Set<string>>(new Set());
+  const [seenIds, setSeenIds] = useState<Set<string>>(getSeenIds);
   const bellRef = useRef<number | null>(null);
-  const userIdRef = useRef<string | null>(null);
-
-  // Fetch supabase user uuid from firebase_uid (stored via email lookup)
-  const fetchUserId = async () => {
-    if (!userEmail) return null;
-    const { data } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', userEmail)
-      .maybeSingle();
-    return data?.id ?? null;
-  };
-
-  const fetchNotifications = async (userId: string | null) => {
-    let query = supabase
-      .from('notifications')
-      .select('*')
-      .order('sent_at', { ascending: false });
-
-    if (userId) {
-      query = query.or(`target_type.eq.all,target_user_ids.cs.{"${userId}"}`);
-    } else {
-      query = query.eq('target_type', 'all');
-    }
-
-    const { data, error: err } = await query;
-    if (err) {
-      setError('Failed to load notifications.');
-    } else {
-      setNotifications(data as DBNotification[]);
-    }
-    setLoading(false);
-  };
 
   useEffect(() => {
+    let active = true;
+    const refresh = async (initial: boolean) => {
+      try {
+        const page = await listCustomerNotifications(0, PAGE_SIZE);
+        if (!active) return;
+        setNotifications(previous => {
+          if (initial) return page.notifications;
+          const merged = new Map<string, DBNotification>();
+          for (const notification of [...page.notifications, ...previous]) {
+            merged.set(notification.id, notification);
+          }
+          return [...merged.values()].sort(
+            (a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime(),
+          );
+        });
+        setHasMore(page.hasMore);
+        if (initial) setNextOffset(page.notifications.length);
+        if (initial) setError('');
+      } catch {
+        if (initial && active) setError('Failed to load notifications.');
+      } finally {
+        if (initial && active) setLoading(false);
+      }
+    };
+
     const t1 = setTimeout(() => setHeaderVisible(true), 50);
     bellRef.current = window.setInterval(() => setBellGlow(g => (g === 1 ? 1.3 : 1)), 1200);
-
-    (async () => {
-      const userId = await fetchUserId();
-      userIdRef.current = userId;
-      await fetchNotifications(userId);
-
-      // Mark currently loaded as "seen" after first load
-      // New ones arriving via realtime will be "new"
-    })();
+    void refresh(true);
+    const poll = window.setInterval(() => { void refresh(false); }, 30_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void refresh(false);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      active = false;
       clearTimeout(t1);
       if (bellRef.current) clearInterval(bellRef.current);
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
-  // Mark all current as seen once loaded
   useEffect(() => {
     if (!loading && notifications.length > 0 && seenIds.size === 0) {
-      setSeenIds(new Set(notifications.map(n => n.id)));
+      const current = new Set(notifications.map(n => n.id));
+      setSeenIds(current);
+      localStorage.setItem(SEEN_KEY, JSON.stringify([...current]));
     }
   }, [loading, notifications]);
 
-  // Realtime subscription
-  useEffect(() => {
-    const channel = supabase
-      .channel('notifications-realtime')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications' },
-        (payload) => {
-          const newRow = payload.new as DBNotification;
-          const userId = userIdRef.current;
-          const isForMe =
-            newRow.target_type === 'all' ||
-            (userId && newRow.target_user_ids?.includes(userId));
-          if (isForMe) {
-            setNotifications(prev => [newRow, ...prev]);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, []);
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    setLoadMoreError('');
+    try {
+      const page = await listCustomerNotifications(nextOffset, PAGE_SIZE);
+      setNotifications(previous => {
+        const merged = new Map(previous.map(notification => [notification.id, notification]));
+        for (const notification of page.notifications) merged.set(notification.id, notification);
+        return [...merged.values()];
+      });
+      setSeenIds(previous => {
+        const updated = new Set(previous);
+        for (const notification of page.notifications) updated.add(notification.id);
+        localStorage.setItem(SEEN_KEY, JSON.stringify([...updated]));
+        return updated;
+      });
+      setHasMore(page.hasMore);
+      setNextOffset(page.offset + page.notifications.length);
+    } catch {
+      setLoadMoreError('More notifications could not be loaded.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   return (
     <div style={{
@@ -313,7 +310,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChang
       background: '#090909',
       color: '#FFFFFF',
       paddingBottom: 100,
-      maxWidth: 430,
+      maxWidth: 'var(--notification-width, 430px)',
       margin: '0 auto',
       position: 'relative',
       overflow: 'hidden',
@@ -358,10 +355,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChang
               </h1>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, margin: '4px 0 3px' }}>
                 <div style={{ flex: 1, height: 1, background: 'rgba(212,175,55,0.4)' }} />
-                <span style={{ fontSize: 11, color: '#D4AF37' }}>✿</span>
+                <span style={{ fontSize: 'var(--font-meta)', color: '#D4AF37' }}>✿</span>
                 <div style={{ flex: 1, height: 1, background: 'rgba(212,175,55,0.4)' }} />
               </div>
-              <p style={{ fontSize: 11, color: '#B7B7B7', margin: 0 }}>
+              <p style={{ fontSize: 'var(--font-meta)', color: '#B7B7B7', margin: 0 }}>
                 Stay updated with your spiritual journey
               </p>
             </div>
@@ -383,13 +380,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChang
         {/* ── Content ── */}
         <div style={{ marginTop: 8 }}>
           {loading && (
-            <div style={{ textAlign: 'center', color: '#D4AF37', padding: '60px 0', fontSize: 13 }}>
+            <div style={{ textAlign: 'center', color: '#D4AF37', padding: '60px 0', fontSize: 'var(--font-secondary)' }}>
               Loading notifications...
             </div>
           )}
 
           {!loading && error && (
-            <div style={{ textAlign: 'center', color: '#E57373', padding: '40px 0', fontSize: 13 }}>
+            <div style={{ textAlign: 'center', color: '#E57373', padding: '40px 0', fontSize: 'var(--font-secondary)' }}>
               {error}
             </div>
           )}
@@ -397,8 +394,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChang
           {!loading && !error && notifications.length === 0 && (
             <div style={{ textAlign: 'center', padding: '60px 0' }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>🔔</div>
-              <p style={{ color: '#B8B8B8', fontSize: 13, margin: 0 }}>No notifications yet</p>
-              <p style={{ color: '#666', fontSize: 11, marginTop: 6 }}>You'll see messages from your admin here</p>
+              <p style={{ color: '#B8B8B8', fontSize: 'var(--font-secondary)', margin: 0 }}>No notifications yet</p>
+              <p style={{ color: '#666', fontSize: 'var(--font-meta)', marginTop: 6 }}>You'll see messages from your admin here</p>
             </div>
           )}
 
@@ -413,6 +410,27 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onTabChang
                   onOpen={() => setSelectedNotif(item)}
                 />
               ))}
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={() => { void loadMore(); }}
+                  disabled={loadingMore}
+                  style={{
+                    margin: '12px auto',
+                    padding: '10px 18px',
+                    color: '#D4AF37',
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(212,175,55,0.25)',
+                    borderRadius: 20,
+                    cursor: loadingMore ? 'default' : 'pointer',
+                  }}
+                >
+                  {loadingMore ? 'Loading...' : 'Load older notifications'}
+                </button>
+              )}
+              {loadMoreError && (
+                <p style={{ textAlign: 'center', color: '#E57373', fontSize: 'var(--font-caption)' }}>{loadMoreError}</p>
+              )}
             </div>
           )}
         </div>

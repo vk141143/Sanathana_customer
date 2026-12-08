@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolvePracticeReading } from '../src/services/sadhana/practiceReading';
 import {
+  fetchActiveMeditationCategories,
   fetchActiveSadhanaPractices,
   fetchActiveMeditationPractices,
   filterVisiblePractices,
@@ -126,6 +127,28 @@ test('meditation catalogue reads only active, non-archived Admin meditation prac
 test('empty Admin meditation category is a successful empty catalogue', async () => {
   const result = await fetchActiveMeditationPractices(() => Promise.resolve({ data: [], error: null }));
   assert.deepEqual(result, []);
+});
+
+test('meditation category catalogue uses active Admin categories and ignores inactive rows', async () => {
+  const rows = await fetchActiveMeditationCategories(() => Promise.resolve({
+    data: [
+      { id: 'category-1', name: 'Stillness', slug: 'stillness', description: 'Quiet practice',
+        icon_url: null, cover_image_url: 'https://media.example/stillness.webp', display_order: 2, is_active: true },
+      { id: 'category-2', name: 'Archived', slug: 'archived', is_active: false },
+      { id: 'category-3', name: '', slug: 'invalid', is_active: true },
+    ],
+    error: null,
+  }));
+
+  assert.deepEqual(rows, [{
+    id: 'category-1',
+    name: 'Stillness',
+    slug: 'stillness',
+    description: 'Quiet practice',
+    icon_url: null,
+    cover_image_url: 'https://media.example/stillness.webp',
+    display_order: 2,
+  }]);
 });
 
 test('coalesces overlapping catalogue loads caused by effect replay', async () => {

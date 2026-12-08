@@ -59,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
           {title}
         </h1>
         {subtitle && (
-          <span className="text-[10px] text-[#d2c4b3]/70 font-label-sm uppercase tracking-widest">
+          <span className="text-[length:var(--font-meta)] text-[#d2c4b3]/70 font-label-sm uppercase tracking-widest">
             {subtitle}
           </span>
         )}

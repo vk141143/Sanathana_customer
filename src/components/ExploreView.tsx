@@ -5,6 +5,7 @@ import type { SupabaseEmotion } from './EmotionDetailView';
 import { EmotionHealingPage } from './healing/EmotionHealingPage';
 import { supabase } from '../lib/supabase';
 import { TextWizard } from './journey/TextWizard';
+import { useAndroidBackHandler } from '../lib/androidBack';
 
 interface ExploreViewProps {
   temples: Temple[];
@@ -42,6 +43,11 @@ export const ExploreView: React.FC<ExploreViewProps> = () => {
   const [emotionError, setEmotionError] = useState(false);
   const [retry, setRetry] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  useAndroidBackHandler(() => {
+    if (!searchOpen) return false;
+    setSearchOpen(false);
+    return true;
+  }, searchOpen, 900);
 
   useEffect(() => {
     if (searchOpen) {
@@ -104,7 +110,7 @@ export const ExploreView: React.FC<ExploreViewProps> = () => {
   );
 
   return (
-    <div className="min-h-[calc(100dvh-100px)] bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_38%,#090706_100%)] text-[#f8ebd2] pb-28 max-w-lg mx-auto overflow-x-hidden">
+    <div className="min-h-[calc(100dvh-100px)] bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_38%,#090706_100%)] text-[#f8ebd2] pb-28 tablet-page max-w-lg mx-auto overflow-x-hidden">
       <main>
         <header className="relative h-[300px] overflow-hidden bg-[#130d09]">
           <img
@@ -118,7 +124,7 @@ export const ExploreView: React.FC<ExploreViewProps> = () => {
             <h1 className="font-cinzel text-[29px] leading-tight font-bold text-[#f1d792] drop-shadow-[0_2px_12px_rgba(0,0,0,.75)]">
               <TextWizard text="Emotions & Healing" />
             </h1>
-            <p className="mx-auto mt-1 max-w-[320px] text-[13px] leading-5 text-[#dccbb0]">
+            <p className="mx-auto mt-1 max-w-[320px] text-[length:var(--font-secondary)] leading-5 text-[#dccbb0]">
               Find inner balance through the wisdom of Sanatana Dharma.
             </p>
             <div className="mx-auto mt-3 flex max-w-[280px] items-center" aria-hidden="true">
@@ -186,7 +192,7 @@ export const ExploreView: React.FC<ExploreViewProps> = () => {
           </div>
         )}
         {!loadingEmotions && !emotionError && (
-          <section className="space-y-3" aria-label="Emotions">
+          <section className="tablet-collection space-y-3" aria-label="Emotions">
             {filteredEmotions.map((emotion, index) => (
               <button
                 type="button"

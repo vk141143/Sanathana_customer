@@ -2,7 +2,8 @@ import { registerAudioFocus } from '../lib/audioFocus';
 import { LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TRANSLATION_AUDIO_ENDPOINT } from '../lib/api';
-import { auth } from '../lib/firebase';
+import { getCustomerAccessToken } from '../lib/customerAccessToken';
+import { phase2Features } from '../lib/phase2Features';
 
 interface TranslationAudioControlProps {
   slokaId: string;
@@ -72,9 +73,8 @@ export function TranslationAudioControl({
     setState('loading');
 
     try {
-      const user = auth.currentUser;
-      if (!user) throw new Error('Sign in to listen to translations.');
-      const token = await user.getIdToken();
+      const token = await getCustomerAccessToken();
+      if (!token) throw new Error('Sign in to listen to translations.');
       const response = await fetch(TRANSLATION_AUDIO_ENDPOINT, {
         method: 'POST',
         headers: {
@@ -154,6 +154,8 @@ export function TranslationAudioControl({
           ? Play
           : Volume2;
 
+  if (!phase2Features.sarvamTts) return null;
+
   return (
     <div className="relative flex items-center">
       <button
@@ -167,7 +169,7 @@ export function TranslationAudioControl({
         <Icon className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
       </button>
       {error && (
-        <span role="status" className="absolute right-0 top-full z-[60] mt-2 w-56 rounded-lg border border-red-400/30 bg-[#1c1b1b] p-2 text-right text-[11px] text-red-300 shadow-xl">
+        <span role="status" className="absolute right-0 top-full z-[60] mt-2 w-56 rounded-lg border border-red-400/30 bg-[#1c1b1b] p-2 text-right text-[length:var(--font-meta)] text-red-300 shadow-xl">
           {error}
           <button type="button" onClick={() => void playTranslation()} className="ml-2 text-[#f2c377] underline">
             Retry

@@ -1,0 +1,15 @@
+[functions.register-device-token]
+verify_jwt = true
+
+[functions.customer-notification-feed]
+verify_jwt = true
+
+[functions.support-tickets]
+verify_jwt = true
+
+[functions.delete-account]
+# The function handles its own OPTIONS preflight and verifies every POST JWT.
+verify_jwt = false
+
+[functions.reconcile-account-deletions]
+verify_jwt = false

@@ -198,34 +198,37 @@ import { resolveCanonicalCustomer, type CanonicalCustomerIdentity } from '../../
 
 export function createPracticeSessionStore(
   getDb: () => SupabaseClient,
-  getUser: () => Promise<CanonicalCustomerIdentity | { uid: string } | null>,
+  getUser: () => Promise<CanonicalCustomerIdentity | null>,
 ) {
-  const loadIdentity = async (): Promise<CanonicalCustomerIdentity | null> => {
-    const raw = await getUser();
-    if (!raw) return null;
-    if ('customerId' in raw) return raw;
-    return { customerId: '', firebaseUid: raw.uid, uid: raw.uid };
-  };
+  const loadIdentity = getUser;
   const sameIdentity = (current: CanonicalCustomerIdentity, previous: CanonicalCustomerIdentity) =>
     current.customerId === previous.customerId &&
-    current.firebaseUid === previous.firebaseUid &&
-    current.uid === previous.uid;
+    current.legacyFirebaseUid === previous.legacyFirebaseUid;
   const rowMatchesIdentity = (row: CustomerPracticeSession | CustomerPracticeActivity, user: CanonicalCustomerIdentity) =>
-    user.firebaseUid
-      ? row.firebase_uid === user.firebaseUid
-      : row.customer_id === user.customerId;
+    row.customer_id === user.customerId;
   const findLatest = async (practice: SadhanaPractice, user: CanonicalCustomerIdentity) => {
     const base = getDb().from('customer_sadhana_practice_sessions')
       .select(SESSION_COLUMNS)
       .eq('practice_id', practice.id)
       .eq('category', practice.category);
-    const owned = user.firebaseUid
-      ? base.eq('firebase_uid', user.firebaseUid)
-      : base.eq('customer_id', user.customerId);
-    const { data, error } = await owned
+    const { data, error } = await base.eq('customer_id', user.customerId)
       .order('started_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (error) throw new Error(`Sadhana progress could not be loaded (${error.code ?? 'database error'}).`);
+    return data === null ? null : parsePracticeSession(data);
+  };
+  const findBySessionKey = async (
+    practice: SadhanaPractice,
+    user: CanonicalCustomerIdentity,
+    clientSessionKey: string,
+  ) => {
+    const base = getDb().from('customer_sadhana_practice_sessions')
+      .select(SESSION_COLUMNS)
+      .eq('practice_id', practice.id)
+      .eq('category', practice.category)
+      .eq('client_session_key', clientSessionKey);
+    const { data, error } = await base.eq('customer_id', user.customerId).maybeSingle();
     if (error) throw new Error(`Sadhana progress could not be loaded (${error.code ?? 'database error'}).`);
     return data === null ? null : parsePracticeSession(data);
   };
@@ -241,10 +244,7 @@ export function createPracticeSessionStore(
         .select(SESSION_COLUMNS)
         .eq('practice_id', practice.id)
         .eq('category', practice.category);
-      const owned = user.firebaseUid
-        ? base.eq('firebase_uid', user.firebaseUid)
-        : base.eq('customer_id', user.customerId);
-      const { data, error } = await owned
+      const { data, error } = await base.eq('customer_id', user.customerId)
         .order('started_at', { ascending: false })
         .range(page * pageSize, page * pageSize + pageSize);
       if (error) throw new Error(`Sadhana practice history could not be loaded (${error.code ?? 'database error'}).`);
@@ -263,10 +263,7 @@ export function createPracticeSessionStore(
       const base = getDb().from('customer_sadhana_practice_sessions')
         .select(ACTIVITY_COLUMNS)
         .eq('category', category);
-      const owned = user.firebaseUid
-        ? base.eq('firebase_uid', user.firebaseUid)
-        : base.eq('customer_id', user.customerId);
-      const { data, error } = await owned
+      const { data, error } = await base.eq('customer_id', user.customerId)
         .order('started_at', { ascending: false })
         .range(page * pageSize, page * pageSize + pageSize);
       if (error) throw new Error(`Saved ${category} activity could not be loaded (${error.code ?? 'database error'}).`);
@@ -279,7 +276,7 @@ export function createPracticeSessionStore(
       return { sessions: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
     },
 
-    async loadOrStart(practice: SadhanaPractice): Promise<CustomerPracticeSession> {
+    async loadOrStart(practice: SadhanaPractice, clientSessionKey?: string): Promise<CustomerPracticeSession> {
       assertNonMeditationPractice(practice);
       const user = await loadIdentity();
       if (!user) throw new Error('Sign in to save Sadhana practice progress.');
@@ -290,11 +287,11 @@ export function createPracticeSessionStore(
 
       const { data, error } = await getDb().from('customer_sadhana_practice_sessions')
         .insert({
-          firebase_uid: user.firebaseUid,
+          firebase_uid: null,
           customer_id: user.customerId,
           practice_id: practice.id,
           category: practice.category,
-          client_session_key: crypto.randomUUID(),
+          client_session_key: clientSessionKey ?? crypto.randomUUID(),
           status: 'in_progress',
           scripture_reference: practiceReadingReference(practice),
         })
@@ -312,23 +309,33 @@ export function createPracticeSessionStore(
       return parsePracticeSession(data);
     },
 
-    async startNew(practice: SadhanaPractice): Promise<CustomerPracticeSession> {
+    async startNew(practice: SadhanaPractice, clientSessionKey?: string): Promise<CustomerPracticeSession> {
       assertNonMeditationPractice(practice);
       const user = await loadIdentity();
       if (!user) throw new Error('Sign in to save Sadhana practice progress.');
       const { data, error } = await getDb().from('customer_sadhana_practice_sessions')
         .insert({
-          firebase_uid: user.firebaseUid,
+          firebase_uid: null,
           customer_id: user.customerId,
           practice_id: practice.id,
           category: practice.category,
-          client_session_key: crypto.randomUUID(),
+          client_session_key: clientSessionKey ?? crypto.randomUUID(),
           status: 'in_progress',
           scripture_reference: practiceReadingReference(practice),
         })
         .select(SESSION_COLUMNS)
         .single();
-      if (error) throw new Error(`A new Sadhana session could not be started (${error.code ?? 'database error'}).`);
+      if (error) {
+        if (error.code === '23505') {
+          if (clientSessionKey) {
+            const existing = await findBySessionKey(practice, user, clientSessionKey);
+            if (existing) return existing;
+          }
+          const concurrent = await findLatest(practice, user);
+          if (concurrent?.status === 'in_progress') return concurrent;
+        }
+        throw new Error(`A new Sadhana session could not be started (${error.code ?? 'database error'}).`);
+      }
       const rechecked = await loadIdentity();
       if (!rechecked || !sameIdentity(rechecked, user)) throw new Error('Your account changed while starting Sadhana progress.');
       return parsePracticeSession(data);
@@ -343,9 +350,7 @@ export function createPracticeSessionStore(
       assertNonMeditationPractice(practice);
       const user = await loadIdentity();
       if (!user) throw new Error('Sign in to save Sadhana practice progress.');
-      const ownsSession = user.firebaseUid
-        ? session.firebase_uid === user.firebaseUid
-        : session.customer_id === user.customerId;
+      const ownsSession = session.customer_id === user.customerId;
       if (!ownsSession || session.practice_id !== practice.id || session.category !== practice.category) {
         throw new Error('Sadhana session ownership or practice does not match the current account.');
       }
@@ -371,7 +376,7 @@ export function createPracticeSessionStore(
           reading_progress: progress.readingProgress,
         })
         .eq('id', session.id)
-        .eq(user.firebaseUid ? 'firebase_uid' : 'customer_id', user.firebaseUid ?? user.customerId)
+        .eq('customer_id', user.customerId)
         .eq('practice_id', practice.id)
         .eq('category', practice.category)
         .select(SESSION_COLUMNS)

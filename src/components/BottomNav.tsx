@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { TextWizard } from './journey/TextWizard';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { NavTab } from '../types';
 import type { HomeRevealPhase } from '../lib/homeHeroSession';
 
@@ -22,7 +21,7 @@ const HomeIcon: React.FC<IconProps> = ({ active }) => (
     className="h-[30px] w-[30px] object-contain"
     style={{
       opacity: active ? 1 : 0.75,
-      filter: active ? 'drop-shadow(0 0 7px rgba(212,175,55,0.75))' : 'none',
+      filter: active ? 'drop-shadow(0 0 4px rgba(212,175,55,0.4))' : 'none',
     }}
   />
 );
@@ -36,7 +35,7 @@ const LibraryIcon: React.FC<IconProps> = ({ active }) => (
     className="h-[30px] w-[30px] object-contain"
     style={{
       opacity: active ? 1 : 0.75,
-      filter: active ? 'drop-shadow(0 0 7px rgba(212,175,55,0.75))' : 'none',
+      filter: active ? 'drop-shadow(0 0 4px rgba(212,175,55,0.4))' : 'none',
     }}
   />
 );
@@ -67,8 +66,8 @@ const MeditationIcon: React.FC<IconProps> = ({ active }) => (
     style={{
       opacity: active ? 1 : 0.82,
       filter: active
-        ? 'drop-shadow(0 0 9px rgba(255, 177, 52, 0.95))'
-        : 'drop-shadow(0 0 5px rgba(244, 174, 69, 0.35))',
+        ? 'drop-shadow(0 0 4px rgba(255, 177, 52, 0.4))'
+        : 'none',
     }}
   />
 );
@@ -80,7 +79,7 @@ const ProfileIcon: React.FC<IconProps> = ({ active }) => (
     width="30"
     height="30"
     viewBox="0 0 24 24"
-    fill={active ? 'currentColor' : 'none'}
+    fill="none"
     stroke="currentColor"
     strokeWidth="1.7"
     strokeLinecap="round"
@@ -101,28 +100,38 @@ const items = [
 ] as const;
 
 export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onTabChange, homeRevealState = 'settled' }) => {
-  const [hasSelected, setHasSelected] = useState(false);
+  const surfaceRef = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(430);
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, [currentTab === 'auth']);
+  const centre = width / 2;
+  // A fixed-size circular recess keeps the lotus clearance identical at every width.
+  const contour = `M24 1 H${centre - 57} C${centre - 46} 1 ${centre - 46} 9 ${centre - 40} 20 C${centre - 24} 48 ${centre + 24} 48 ${centre + 40} 20 C${centre + 46} 9 ${centre + 46} 1 ${centre + 57} 1 H${width - 24} Q${width - 1} 1 ${width - 1} 24 V65 H1 V24 Q1 1 24 1 Z`;
   if (currentTab === 'auth') return null;
   const selectedTab = currentTab === 'achievements' ? 'profile' : currentTab;
   const hidden = currentTab === 'home' && homeRevealState === 'pending';
   return <nav className="bottom-nav" aria-label="Main navigation"
     data-home-reveal={currentTab !== 'home' ? 'inactive' : homeRevealState}
     aria-hidden={hidden} ref={element => { if (element) element.inert = hidden; }}>
+    <svg ref={surfaceRef} className="bottom-nav-surface" width="100%" height="66" viewBox={`0 0 ${width} 66`} aria-hidden="true">
+      <path d={contour} />
+    </svg>
     <div className="bottom-nav-row">
       {items.map(({ tab, label, Icon, ...item }) => {
         const active = selectedTab === tab;
-        const expanded = active && hasSelected;
-        return <button key={tab} type="button" className="bottom-nav-item"
+        const isLotus = tab === 'explore';
+        return <button key={tab} type="button" className={`bottom-nav-item${isLotus ? ' bottom-nav-centre' : ''}`}
           aria-label={'accessibleLabel' in item ? item.accessibleLabel : label}
-          aria-current={active ? 'page' : undefined} data-expanded={expanded}
+          aria-current={active ? 'page' : undefined}
           onClick={() => {
-            setHasSelected(true);
             if (currentTab !== tab) onTabChange(tab);
           }}>
           <span className={`bottom-nav-icon${tab === 'explore' ? ' bottom-nav-lotus' : ''}`}><Icon active={active} /></span>
-          <span className="bottom-nav-label" aria-hidden="true">
-            <TextWizard text={label} variant="navigation" active={expanded} />
-          </span>
         </button>;
       })}
     </div>

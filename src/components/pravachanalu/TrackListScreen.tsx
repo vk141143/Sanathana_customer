@@ -54,7 +54,7 @@ export const TrackListScreen: React.FC<Props> = ({
       <button className="pv-play-all-btn" onClick={onPlayAll} type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z" /></svg>
         Play All
-        <span style={{ opacity: 0.55, fontSize: 11 }}>· {tracks.length} tracks</span>
+        <span style={{ opacity: 0.55, fontSize: 'var(--font-meta)' }}>· {tracks.length} tracks</span>
       </button>
     )}
 

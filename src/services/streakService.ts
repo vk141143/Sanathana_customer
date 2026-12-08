@@ -38,15 +38,15 @@ export async function fetchAllActivityDates(
     }
   };
 
-  const ownerPracticeQuery = identity.firebaseUid
-    ? getCustomerSupabase().from('customer_sadhana_practice_sessions').select('category, completed_at, started_at').eq('firebase_uid', identity.firebaseUid).eq('status', 'completed')
+  const ownerPracticeQuery = identity.legacyFirebaseUid
+    ? getCustomerSupabase().from('customer_sadhana_practice_sessions').select('category, completed_at, started_at').eq('firebase_uid', identity.legacyFirebaseUid).eq('status', 'completed')
     : getCustomerSupabase().from('customer_sadhana_practice_sessions').select('category, completed_at, started_at').eq('customer_id', identity.customerId).eq('status', 'completed');
 
   const [meditationRes, practiceRes, chantRes] = await Promise.all([
     // Meditation sessions
     db.from('user_meditation_sessions')
       .select('started_at')
-      .eq('firebase_uid', identity.firebaseUid ?? identity.customerId)
+      .eq('firebase_uid', identity.legacyFirebaseUid ?? identity.customerId)
       .eq('status', 'completed'),
 
     // Japa / Mantra / Gratitude / Scripture Reading
@@ -55,7 +55,7 @@ export async function fetchAllActivityDates(
     // Chant sessions via chant_identities join
     db.from('chant_sessions')
       .select('started_at, chant_identities!inner(firebase_uid)')
-      .eq('chant_identities.firebase_uid', identity.firebaseUid ?? identity.customerId)
+      .eq('chant_identities.firebase_uid', identity.legacyFirebaseUid ?? identity.customerId)
       .eq('status', 'completed'),
   ]);
   if (meditationRes.error) throw new Error(`Meditation activity could not be loaded (${meditationRes.error.code}).`);
@@ -104,8 +104,8 @@ export async function fetchUnlockedAchievements(
   let query = supabase
     .from('spiritual_milestone_awards')
     .select('id, milestone_code, milestone_name, description, achieved_at, evidence_kind, evidence_value');
-  query = identity.firebaseUid
-    ? query.eq('firebase_uid', identity.firebaseUid)
+  query = identity.legacyFirebaseUid
+    ? query.eq('firebase_uid', identity.legacyFirebaseUid)
     : query.eq('customer_id', identity.customerId);
   const { data, error } = await query
     .order('achieved_at', { ascending: false });

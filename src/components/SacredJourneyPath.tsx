@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { STREAK_ACHIEVEMENTS } from '../data/achievements';
 import type { StreakAchievement } from '../data/achievements';
+import { useAndroidBackHandler } from '../lib/androidBack';
 
 // ── Spiritual Icons ───────────────────────────────────────────
 const SpiritualIcons = {
@@ -141,7 +142,7 @@ const MilestoneDetailSheet: React.FC<MilestoneDetailSheetProps> = ({
           <div className="space-y-4 mb-6">
             {/* Required Streak */}
             <div className="flex justify-between items-center">
-              <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
+              <span className="font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/60 uppercase tracking-widest">
                 Required Streak
               </span>
               <span className="font-garamond text-lg text-[#D4AF37]">
@@ -151,15 +152,15 @@ const MilestoneDetailSheet: React.FC<MilestoneDetailSheetProps> = ({
 
             {/* Status */}
             <div className="flex justify-between items-center">
-              <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
+              <span className="font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/60 uppercase tracking-widest">
                 Status
               </span>
               {isUnlocked ? (
-                <span className="font-label-sm text-[11px] text-[#4ade80] uppercase tracking-widest">
+                <span className="font-label-sm text-[length:var(--font-meta)] text-[#4ade80] uppercase tracking-widest">
                   ✓ Unlocked
                 </span>
               ) : (
-                <span className="font-label-sm text-[11px] text-[#D4AF37]/70 uppercase tracking-widest">
+                <span className="font-label-sm text-[length:var(--font-meta)] text-[#D4AF37]/70 uppercase tracking-widest">
                   {daysRemaining} Days Remaining
                 </span>
               )}
@@ -167,10 +168,10 @@ const MilestoneDetailSheet: React.FC<MilestoneDetailSheetProps> = ({
 
             {isUnlocked && (
               <div className="flex justify-between items-center">
-                <span className="font-label-sm text-[11px] text-[#d2c4b3]/60 uppercase tracking-widest">
+                <span className="font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/60 uppercase tracking-widest">
                   Milestone
                 </span>
-                <span className="font-label-sm text-[11px] text-[#D4AF37] uppercase tracking-widest">
+                <span className="font-label-sm text-[length:var(--font-meta)] text-[#D4AF37] uppercase tracking-widest">
                   {achievement.title}
                 </span>
               </div>
@@ -235,7 +236,7 @@ const HelpSheet: React.FC<HelpSheetProps> = ({ isOpen, onClose }) => {
                     <h3 className="font-garamond text-base text-[#e5e2e1] font-bold">
                       {achievement.title}
                     </h3>
-                    <p className="font-label-sm text-[10px] text-[#d2c4b3]/60 uppercase tracking-widest">
+                    <p className="font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/60 uppercase tracking-widest">
                       {achievement.description}
                     </p>
                   </div>
@@ -243,10 +244,10 @@ const HelpSheet: React.FC<HelpSheetProps> = ({ isOpen, onClose }) => {
 
                 {/* Details */}
                 <div className="ml-11 space-y-1">
-                  <p className="font-body-md text-[13px] text-[#d2c4b3]/70">
+                  <p className="font-body-md text-[length:var(--font-secondary)] text-[#d2c4b3]/70">
                     <span className="text-[#D4AF37]">Requirement:</span> {achievement.requiredStreak} Day Streak
                   </p>
-                  <p className="font-body-md text-[13px] text-[#d2c4b3]/70">
+                  <p className="font-body-md text-[length:var(--font-secondary)] text-[#d2c4b3]/70">
                     <span className="text-[#D4AF37]">Streak:</span> {achievement.requiredStreak} days
                   </p>
                 </div>
@@ -307,7 +308,7 @@ const MilestoneNode: React.FC<MilestoneNodeProps> = ({
         <h3 className="font-garamond text-sm text-[#e5e2e1] font-bold leading-tight">
           {achievement.title}
         </h3>
-        <p className="font-label-sm text-[10px] text-[#d2c4b3]/60 uppercase tracking-widest mt-1">
+        <p className="font-label-sm text-[length:var(--font-meta)] text-[#d2c4b3]/60 uppercase tracking-widest mt-1">
           {achievement.requiredStreak} Days
         </p>
       </div>
@@ -315,7 +316,7 @@ const MilestoneNode: React.FC<MilestoneNodeProps> = ({
       {/* Status Badge */}
       {isCurrent && !isUnlocked && (
         <div className="px-2 py-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10">
-          <span className="font-label-sm text-[9px] text-[#D4AF37] uppercase tracking-widest">
+          <span className="font-label-sm text-[length:var(--font-meta)] text-[#D4AF37] uppercase tracking-widest">
             {daysRemaining} Days Left
           </span>
         </div>
@@ -323,7 +324,7 @@ const MilestoneNode: React.FC<MilestoneNodeProps> = ({
 
       {isUnlocked && (
         <div className="px-2 py-1 rounded-full border border-[#4ade80]/40 bg-[#4ade80]/10">
-          <span className="font-label-sm text-[9px] text-[#4ade80] uppercase tracking-widest">
+          <span className="font-label-sm text-[length:var(--font-meta)] text-[#4ade80] uppercase tracking-widest">
             ✓ Unlocked
           </span>
         </div>
@@ -341,6 +342,17 @@ export const SacredJourneyPath: React.FC<SacredJourneyPathProps> = ({ currentStr
   const [selectedAchievement, setSelectedAchievement] = useState<StreakAchievement | null>(null);
   const [showDetailSheet, setShowDetailSheet] = useState(false);
   const [showHelpSheet, setShowHelpSheet] = useState(false);
+  useAndroidBackHandler(() => {
+    if (showHelpSheet) {
+      setShowHelpSheet(false);
+      return true;
+    }
+    if (showDetailSheet) {
+      setShowDetailSheet(false);
+      return true;
+    }
+    return false;
+  }, showDetailSheet || showHelpSheet, 900);
 
   const achievementStates = STREAK_ACHIEVEMENTS.map((achievement) => {
     const isUnlocked = currentStreak >= achievement.requiredStreak;
@@ -366,7 +378,7 @@ export const SacredJourneyPath: React.FC<SacredJourneyPathProps> = ({ currentStr
           className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4AF37]/30 bg-[#1a1410]/60 hover:bg-[#1a1410]/80 transition-colors"
         >
           <span className="material-symbols-outlined text-[#D4AF37] text-lg">help</span>
-          <span className="font-label-sm text-[11px] text-[#D4AF37] uppercase tracking-widest">
+          <span className="font-label-sm text-[length:var(--font-meta)] text-[#D4AF37] uppercase tracking-widest">
             Guide
           </span>
         </button>

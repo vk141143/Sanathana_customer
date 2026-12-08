@@ -13,7 +13,7 @@ class ContentError extends Component<{ children: ReactNode }, { failed: boolean 
 }
 
 export function PageContentBoundary({ page, children }: { page: string; children: ReactNode }) {
-  return <ContentError key={page}><Suspense fallback={<div className="max-w-md mx-auto px-5 pt-24 pb-28">
+  return <ContentError key={page}><Suspense fallback={<div className="tablet-page max-w-md mx-auto px-5 pt-24 pb-28">
     <ContentSkeleton kind={page === 'profile' ? 'profile' : page === 'pravachanalu' ? 'tracks' : 'cards'} />
   </div>}>{children}</Suspense></ContentError>;
 }

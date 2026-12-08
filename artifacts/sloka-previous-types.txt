@@ -1,0 +1,23 @@
+src/components/AchievementsView.tsx: error TS2322: Type '{ key: string; code: string; title: string; description: string; icon: string; onDismiss: (code: string) => void; }' is not assignable to type '{ code: string; title: string; description: string; icon: string; onDismiss: (code: string) => void; }'.
+src/components/AchievementsView.tsx: error TS2322: Type '{ key: StreakCategory; result: StreakResult; label: string; Icon: React.ElementType; }' is not assignable to type '{ result: StreakResult; label: string; Icon: React.ElementType; }'.
+src/components/FestivalDetailView.tsx: error TS2322: Type '{ key: any; media: any; }' is not assignable to type '{ media: FestivalMedia; }'.
+src/components/FestivalDetailView.tsx: error TS2322: Type '{ key: any; media: any; }' is not assignable to type '{ media: FestivalMedia; }'.
+src/components/GratitudeModal.tsx: error TS2339: Property 'getClientRects' does not exist on type 'unknown'.
+src/components/GratitudeModal.tsx: error TS2339: Property 'focus' does not exist on type 'unknown'.
+src/components/GratitudeModal.tsx: error TS2339: Property 'focus' does not exist on type 'unknown'.
+src/components/healing/EmotionHealingPage.tsx: error TS2322: Type '{ key: string; section: { readonly title: "Gita Wisdom"; readonly description: "A guiding verse from Bhagavad Gita."; readonly step: 0; readonly icon: react.ForwardRefExoticComponent<any>; } | { readonly title: "Understanding"; readonly description: "What the verse teaches about this emotion."; readonly step: 1; rea...' is not assignable to type '{ section: { readonly title: "Gita Wisdom"; readonly description: "A guiding verse from Bhagavad Gita."; readonly step: 0; readonly icon: react.ForwardRefExoticComponent<any>; } | { readonly title: "Understanding"; readonly description: "What the verse teaches about this emotion."; readonly step: 1; readonly icon: r...'.
+src/components/meditation/MeditationAlbumLibrary.tsx: error TS2322: Type '{ key: any; track: any; onBack: () => any; onHome: any; }' is not assignable to type '{ track: MeditationTrack; onBack: () => void; onHome?: () => void; }'.
+src/components/PageContentBoundary.tsx: error TS2339: Property 'props' does not exist on type 'ContentError'.
+src/components/SacredScroll.tsx: error TS2322: Type '{ children: any[]; key: string; horizontal: boolean; label: string; language: string; }' is not assignable to type '{ children: React.ReactNode; horizontal?: boolean; label: string; language?: string; }'.
+src/components/SadhanaPracticesView.tsx: error TS2322: Type '{ key: any; practice: any; index: any; runtime: any; onOpen: () => void; }' is not assignable to type '{ practice: SadhanaPractice; runtime?: PracticeRuntimeState; onOpen: () => void; index: number; }'.
+src/components/ScriptureReader.tsx: error TS2322: Type '{ key: string; slokaId: any; language: any; translation: any; }' is not assignable to type 'TranslationAudioControlProps'.
+src/components/ScriptureReader.tsx: error TS2322: Type '{ key: any; verseLabel: any; sanskrit: string; transliteration: string; language: any; languageLabel: string; content: any; bookmarked: any; onBookmark: () => any; canListen: boolean; listenToSanskrit: boolean; onListen: () => void; }' is not assignable to type 'SacredScrollProps'.
+src/components/ScriptureReader.tsx: error TS2322: Type '{ key: any; slokaId: any; audioSource: { audioUrl: any; audioR2Path: any; audioR2Key: any; }; }' is not assignable to type 'SlokaAudioControlProps'.
+src/services/__tests__/streakEngine.test.ts: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+tests/customerXp.test.ts: error TS2339: Property 'completionPercent' does not exist on type 'unknown'.
+tests/customerXp.test.ts: error TS2339: Property 'complete' does not exist on type 'unknown'.
+tests/customerXp.test.ts: error TS2339: Property 'completionPercent' does not exist on type 'unknown'.
+tests/customerXp.test.ts: error TS2339: Property 'complete' does not exist on type 'unknown'.
+tests/customerXp.test.ts: error TS2339: Property 'name' does not exist on type 'unknown'.
+tests/customerXp.test.ts: error TS2339: Property 'number' does not exist on type 'unknown'.
+tests/sacredScroll.test.tsx: error TS2322: Type '{ verseLabel: string; sanskrit: string; transliteration: string; language: string; languageLabel: string; content: { translation: string; meaning: string; explanation: string; example: string; }; ... 5 more ...; key: string; }' is not assignable to type 'SacredScrollProps'.

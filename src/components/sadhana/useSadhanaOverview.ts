@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
 import { supabase } from '../../lib/supabase';
 import type { ChantMe } from '../../lib/chant';
 import type { MeditationHistory } from '../../services/practiceHistoryTypes';
@@ -13,13 +11,9 @@ export type ProgressSnapshot = Partial<SadhanaProgress>;
 export type PracticeHistoryStatus = 'loading' | 'available' | 'unavailable';
 const historyCategories: CustomerHistoryCategory[] = ['japa', 'mantra', 'gratitude', 'scripture_reading'];
 
-/** Returns the best available user ID:
- *  - Firebase UID for existing users (already have sadhana_progress rows keyed by firebase_uid)
- *  - Supabase UUID for new users registered via Supabase Auth OTP
- */
 async function resolveUid(): Promise<string | null> {
   const identity = await resolveCanonicalCustomer();
-  return identity?.uid ?? null;
+  return identity?.customerId ?? null;
 }
 
 export function useSadhanaOverview() {
@@ -38,7 +32,7 @@ export function useSadhanaOverview() {
   const [errors, setErrors] = useState<string[]>([]);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
 
-  // Listen to both Firebase and Supabase auth changes
+  // Supabase Auth is the sole customer authentication source.
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -60,10 +54,10 @@ export function useSadhanaOverview() {
         setIdentityReady(true); setLoading(false);
       }
     };
-    const unsubFirebase = onAuthStateChanged(auth, () => { void resolve(); });
-    // Defer SDK calls until the auth callback releases its session lock.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => { queueMicrotask(() => { if (active) void resolve(); }); });
-    return () => { active = false; unsubFirebase(); subscription.unsubscribe(); };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      queueMicrotask(() => { if (active) void resolve(); });
+    });
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -101,9 +95,12 @@ export function useSadhanaOverview() {
 
   useEffect(() => {
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    const progressUpdated = () => refresh();
     document.addEventListener('visibilitychange', visible);
+    window.addEventListener('sadhana-progress', progressUpdated);
     return () => {
       document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('sadhana-progress', progressUpdated);
     };
   }, [refresh]);
   return { uid, progress, meditation, chant, practiceHistory, practiceHistoryStatus, loading, errors, refresh };

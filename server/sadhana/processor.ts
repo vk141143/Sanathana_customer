@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { createClient } from '@supabase/supabase-js';
 import { categories, type ConfirmedCompletion } from '../../src/services/sadhana/integration/contracts';
 import { parseActivity } from '../../src/services/sadhana/integration/validators';
 import { dateInTimezone, isTimezone } from '../../src/services/sadhana/integration/timezone';
@@ -8,20 +7,25 @@ import { LEVELS } from '../../src/services/sadhana/progressConfig';
 import { newUnlocks, projectProgress } from './projection';
 import { SadhanaError, type AcceptedActivity, type RewardConfiguration, type SadhanaRepository, type ValidatedSource, type VerifiedCustomer } from './contract';
 
-/** Server-only verifier. No account UID, issuer or service credential comes from the body. */
+/** Server-only verifier. No account UID or service credential comes from the body. */
 export async function verifySadhanaCustomer(token: string): Promise<VerifiedCustomer> {
-  const projectId = process.env.FIREBASE_PROJECT_ID ?? process.env.VITE_FIREBASE_PROJECT_ID;
-  if (!projectId) throw new SadhanaError('AUTH_UNAVAILABLE', 'Sign-in verification is not configured.', 503);
-  const app = getApps().find(item => item.name === 'sadhana') ?? initializeApp({ projectId }, 'sadhana');
-  try {
-    const decoded = await getAuth(app).verifyIdToken(token, true);
-    if (!decoded.uid || decoded.aud !== projectId || decoded.iss !== `https://securetoken.google.com/${projectId}`) throw new Error('Invalid principal.');
-    return { uid: decoded.uid, firebaseProjectId: projectId };
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code && !['auth/argument-error', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/invalid-id-token', 'auth/user-disabled', 'auth/user-not-found'].includes(code)) throw new SadhanaError('AUTH_UNAVAILABLE', 'Sign-in verification is temporarily unavailable.', 503);
-    throw new SadhanaError('AUTH_INVALID', 'Sign in again to confirm this activity.', 401);
+  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !anonKey || !url.startsWith('https://')) {
+    throw new SadhanaError('AUTH_UNAVAILABLE', 'Sign-in verification is not configured.', 503);
   }
+  const supabase = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error) {
+    if (error.status === 401 || error.status === 403) {
+      throw new SadhanaError('AUTH_INVALID', 'Sign in again to confirm this activity.', 401);
+    }
+    throw new SadhanaError('AUTH_UNAVAILABLE', 'Sign-in verification is temporarily unavailable.', 503);
+  }
+  if (!data.user) throw new SadhanaError('AUTH_INVALID', 'Sign in again to confirm this activity.', 401);
+  return { uid: data.user.id, authProvider: 'supabase' };
 }
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const integer = (v: unknown) => finite(v) && Number.isSafeInteger(v);
@@ -67,7 +71,7 @@ export function createSadhanaProcessor(repository: SadhanaRepository | null, ver
       const token = authorization?.match(/^Bearer (\S+)$/)?.[1];
       if (!token) throw new SadhanaError('AUTH_REQUIRED', 'Sign in to confirm this activity.', 401);
       const customer = await verify(token);
-      if (!customer.uid || !customer.firebaseProjectId) throw new SadhanaError('AUTH_INVALID', 'Invalid customer identity.', 401);
+      if (!customer.uid || customer.authProvider !== 'supabase') throw new SadhanaError('AUTH_INVALID', 'Invalid customer identity.', 401);
       const request = parseActivity(raw);
       if (request.actor.uid !== customer.uid) throw new SadhanaError('IDENTITY_MISMATCH', 'Activity belongs to another account.', 403);
       if (!repository) throw new SadhanaError('DATABASE_CONTRACT_UNVERIFIED', 'Reward confirmation is not available until the database contract is verified.', 503);

@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "374151065046",
+    "project_id": "sanathana-bc31c",
+    "storage_bucket": "sanathana-bc31c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:374151065046:android:2b2b9f4cb12f1c8f42c877",
+        "android_client_info": {
+          "package_name": "com.Harved.com"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "374151065046-j8ipf0r1oh0dtapb5pa688hs4dai5ide.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfd3h3Kx7yeNemjx7EzdNKUFaMuUrXcbc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "374151065046-j8ipf0r1oh0dtapb5pa688hs4dai5ide.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

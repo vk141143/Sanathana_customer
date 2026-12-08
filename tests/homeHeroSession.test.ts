@@ -11,10 +11,11 @@ test('successful login arms one playback and consumes it before the Home view ca
     type: 'authenticated',
     reducedMotion: false,
   });
-  assert.deepEqual(afterLogin, { animationPending: true, revealPhase: 'pending' });
+  assert.deepEqual(afterLogin, { animationPending: true, revealPhase: 'revealing' });
+  assert.equal(afterLogin.animationPending, true, 'the hero can continue after Home content is revealed');
 
   const afterHomeMount = homeHeroSessionReducer(afterLogin, { type: 'animation-started' });
-  assert.deepEqual(afterHomeMount, { animationPending: false, revealPhase: 'pending' });
+  assert.deepEqual(afterHomeMount, { animationPending: false, revealPhase: 'revealing' });
 
   const afterNavigationAway = homeHeroSessionReducer(afterHomeMount, { type: 'left-home' });
   assert.deepEqual(afterNavigationAway, { animationPending: false, revealPhase: 'settled' });
@@ -39,7 +40,7 @@ test('a later successful authentication starts a fresh one-time playback', () =>
     type: 'authenticated',
     reducedMotion: false,
   });
-  assert.deepEqual(afterNewLogin, { animationPending: true, revealPhase: 'pending' });
+  assert.deepEqual(afterNewLogin, { animationPending: true, revealPhase: 'revealing' });
 });
 
 test('reduced-motion authentication shows the settled dashboard without replaying reveal motion', () => {
@@ -48,6 +49,20 @@ test('reduced-motion authentication shows the settled dashboard without replayin
     reducedMotion: true,
   });
   assert.deepEqual(state, { animationPending: true, revealPhase: 'settled' });
+});
+
+test('Home content is not hidden while the hero animation is still pending', () => {
+  const homeView = readFileSync(new URL('../src/components/HomeView.tsx', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const state = homeHeroSessionReducer(INITIAL_HOME_HERO_SESSION, {
+    type: 'authenticated',
+    reducedMotion: false,
+  });
+
+  assert.equal(state.revealPhase, 'revealing');
+  assert.match(homeView, /const homeRevealed = revealPhase !== 'pending'/);
+  assert.match(homeView, /aria-hidden={!homeRevealed}/);
+  assert.doesNotMatch(styles, /\.home-view\[data-home-reveal="revealing"\] \.home-reveal-hidden \{[^}]*animation-delay:\s*0s/s);
 });
 
 test('the golden mandala circles are removed while the Krishna hero sequence remains', () => {

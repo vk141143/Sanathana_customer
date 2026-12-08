@@ -1,7 +1,5 @@
 import { ContentSkeleton } from './ContentSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../lib/firebase';
 import { supabase } from '../lib/supabase';
 import { resolveCanonicalCustomer } from '../lib/auth';
 import { NavTab, ReadingProgress } from '../types';
@@ -67,7 +65,7 @@ const EMPTY_RUNTIME_STATE: PracticeRuntimeState = {
 function scriptureVerseRange(start: unknown, end: unknown): string | null {
   const first = typeof start === 'number' && Number.isFinite(start) ? start : null;
   const last = typeof end === 'number' && Number.isFinite(end) ? end : null;
-  if (first !== null && last !== null) return `Verses ${first}–${last}`;
+  if (first !== null && last !== null) return `Verses ${first}â€“${last}`;
   if (first !== null) return `From verse ${first}`;
   if (last !== null) return `Through verse ${last}`;
   return null;
@@ -104,13 +102,12 @@ export const SadhanaPracticesView: React.FC<SadhanaPracticesViewProps> = ({
       }
     };
     void resolve();
-    const unsubFirebase = onAuthStateChanged(auth, () => void resolve());
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
       setSessionStates({});
       setPractices([]);
-      void resolve();
+      queueMicrotask(() => { if (alive) void resolve(); });
     });
-    return () => { alive = false; unsubFirebase(); subscription.unsubscribe(); };
+    return () => { alive = false; subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -157,6 +154,7 @@ export const SadhanaPracticesView: React.FC<SadhanaPracticesViewProps> = ({
     return (
       <MeditationView
         initialPractice={selectedPractice}
+        availablePractices={practicesByCategory.meditation}
         preferredLanguage={preferredLanguage}
         onBack={returnToPractices}
         onTabChange={onTabChange}
@@ -202,7 +200,7 @@ export const SadhanaPracticesView: React.FC<SadhanaPracticesViewProps> = ({
         </div>
       </header>}
 
-      {loading && <p role="status" className="py-10 text-center text-sm text-[#B5A98A]">Loading practices…</p>}
+      {loading && <p role="status" className="py-10 text-center text-sm text-[#B5A98A]">Loading practicesâ€¦</p>}
       {!loading && error && (
         <section role="alert" className="rounded-2xl p-5" style={{ background: '#19140e', border: '1px solid #6d4921' }}>
           <p className="text-sm text-[#F3D992]">{error}</p>
@@ -213,7 +211,7 @@ export const SadhanaPracticesView: React.FC<SadhanaPracticesViewProps> = ({
         </section>
       )}
       {signedIn === false && !dashboardIntro && <p role="status">Please sign in to open your Sadhana practices.</p>}
-      {signedIn === null && !dashboardIntro && <p role="status">Checking sign-in…</p>}
+      {signedIn === null && !dashboardIntro && <p role="status">Checking sign-inâ€¦</p>}
       {signedIn && !loading && !error && practices.length === 0 && !dashboardIntro && (
         <p className="py-10 text-center text-sm text-[#B5A98A]">No published practices are available yet.</p>
       )}
@@ -249,6 +247,8 @@ export const SadhanaPracticesView: React.FC<SadhanaPracticesViewProps> = ({
 };
 
 interface PracticeSessionProps {
+  albumChant?: boolean;
+  renderAudio?: (onProgress: (seconds: number, ended: boolean) => void, disabled: boolean) => React.ReactNode;
   mantraOptions?: SadhanaPractice[];
   onSelectMantra?: (id: string) => void;
   onOpenJournal?: () => void;
@@ -263,7 +263,8 @@ interface PracticeSessionProps {
   onTabChange: (tab: NavTab) => void;
 }
 
-const PracticeSession: React.FC<PracticeSessionProps> = ({
+export const PracticeSession: React.FC<PracticeSessionProps> = ({
+  albumChant = false, renderAudio,
   mantraOptions, onSelectMantra,
   onOpenJournal, onOpenSavedJapa, onRuntimeChange,
   practice,
@@ -286,7 +287,6 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
   };
   const [timerRunning, setTimerRunning] = useState(false);
   const [malaCount, setMalaCount] = useState(0);
-  const [reflection, setReflection] = useState('');
   const [submittedReflections, setSubmittedReflections] = useState<string[]>([]);
   const [audioProgressSeconds, setAudioProgressSeconds] = useState(0);
   const [practiceSession, setPracticeSession] = useState<CustomerPracticeSession | null>(null);
@@ -321,8 +321,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
   const coverImage = getPracticeCoverImage(practice);
   const config = practice.category_config;
   const canCountRepetitions = isCounterEnabled(practice) ||
-    (practice.category === 'mantra' && practice.practice_mode === 'repetition' && practice.target_type === 'repetitions');
-  const canWriteReflection = practice.category_config.allow_personal_reflection !== false;
+    (practice.category === 'mantra' && practice.practice_mode === 'repetition' && practice.target_type === 'repetitions' && (!albumChant || practice.category_config.counter_enabled !== false));
   const completed = sessionStatus === 'completed' || isPracticeComplete(practice, runtime);
   const sessionClosed = sessionStatus !== 'in_progress';
   // Keep a visual summary for this visit, without claiming it is a persisted session.
@@ -376,6 +375,13 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
   }, [practice.id, practice.category, retryLoad]);
 
   useEffect(() => {
+    if (practice.category !== 'gratitude') return;
+    const refresh = () => setRetryLoad(value => value + 1);
+    window.addEventListener('sadhana-progress', refresh);
+    return () => window.removeEventListener('sadhana-progress', refresh);
+  }, [practice.category]);
+
+  useEffect(() => {
     if (!progressReady || !practiceSession) return;
     if (skipInitialSave.current) {
       skipInitialSave.current = false;
@@ -400,10 +406,12 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
         const saved = await practiceSessionStore.save(practice, practiceSession, snapshot, status);
         setSessionStatus(status);
         if (status === 'completed') {
-          void unified.client.complete({ kind: 'sadhana_session', id: saved.id, category: practice.category, readingUnits: readingUnitsRef.current }, saved.firebase_uid);
-          // XP for japa/mantra/gratitude is pending server-side verification.
+          if (practice.category !== 'gratitude' && saved.customer_id) {
+            void unified.client.complete({ kind: 'sadhana_session', id: saved.id, category: practice.category, readingUnits: readingUnitsRef.current }, saved.customer_id);
+          }
+          // Mantra rewards remain pending server-side verification.
           // confirmCustomerXp only supports 'meditation' and 'japa' via the
-          // authoritative path; mantra and gratitude have no deployed verifier.
+          // authoritative path.
           // No client-side XP balance writes are performed here.
           setSessionHistory(current => [
             saved,
@@ -489,15 +497,6 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
     return () => { alive = false; };
   }, [practice, readingAttempt]);
 
-  const addReflection = (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = reflection.trim();
-    if (!value) return;
-    setSubmittedReflections(current => [...current, value]);
-    setReflection('');
-    setRuntime(current => ({ ...current, submittedEntries: current.submittedEntries + 1 }));
-  };
-
   const handleAudioProgress = (event: React.SyntheticEvent<HTMLAudioElement>) => {
     const progress = Math.floor(event.currentTarget.currentTime / 5) * 5;
     setAudioProgressSeconds(current => Math.max(current, progress));
@@ -526,14 +525,14 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
 
   if (!progressReady || !practiceSession) {
     return (
-      <main className="sadhana-page sadhana-inner-page sadhana-session mx-auto min-h-screen max-w-md px-5 pt-14 text-[#e5e2e1]">
-        <button onClick={onBack} className="mb-5 text-[#D4AF37]">‹ Back to practices</button>
+      <main className="sadhana-page sadhana-inner-page sadhana-session mx-auto min-h-screen tablet-page max-w-md px-5 pt-14 text-[#e5e2e1]">
+        <button onClick={onBack} className="mb-5 text-[#D4AF37]">â€¹ Back to practices</button>
         {progressError
           ? <section role="alert" className="rounded-2xl border border-[#6d4921] bg-[#19140e] p-5">
             <p className="text-sm text-[#F3D992]">{progressError}</p>
             <button onClick={() => setRetryLoad(value => value + 1)} className="mt-4 rounded-full bg-[#D4AF37] px-4 py-2 text-sm text-[#100e08]">Retry</button>
           </section>
-          : <p role="status" className="py-10 text-center text-sm text-[#B5A98A]">Loading your saved practice progress…</p>}
+          : <p role="status" className="py-10 text-center text-sm text-[#B5A98A]">Loading your saved practice progressâ€¦</p>}
       </main>
     );
   }
@@ -547,7 +546,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
   </>;
 
   return (
-    <main className="sadhana-page sadhana-inner-page sadhana-session min-h-screen max-w-md mx-auto px-5 pt-14 pb-32 text-[#e5e2e1]"
+    <main className="sadhana-page sadhana-inner-page sadhana-session min-h-screen tablet-page max-w-md mx-auto px-5 pt-14 pb-32 text-[#e5e2e1]"
       style={{ background: 'linear-gradient(180deg, #0d0b08 0%, #131008 50%, #0a0a0a 100%)' }}>
       <header className="flex items-center gap-3 mb-6">
         <button onClick={onBack} aria-label="Back to practices"
@@ -557,7 +556,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
             strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
         </button>
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#A18A67]">{CATEGORY_LABELS[practice.category]}</p>
+          <p className="text-[length:var(--font-meta)] uppercase tracking-widest text-[#A18A67]">{CATEGORY_LABELS[practice.category]}</p>
           <h1 className="font-cinzel text-lg font-bold text-[#D4AF37]">{practice.name}</h1>
         </div>
       </header>
@@ -573,7 +572,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
       )}
       {practice.subtitle && <p className="text-base text-[#F3D992] mb-2">{practice.subtitle}</p>}
       {practice.description && <p className="text-sm leading-relaxed text-[#B5A98A] mb-4">{practice.description}</p>}
-      <div className="flex flex-wrap gap-2 mb-4 text-[11px] text-[#A18A67]">
+      <div className="flex flex-wrap gap-2 mb-4 text-[length:var(--font-meta)] text-[#A18A67]">
         {practice.difficulty && <span className="rounded-full px-3 py-1 border border-[#514124]">{practice.difficulty}</span>}
         {practice.practice_mode && <span className="rounded-full px-3 py-1 border border-[#514124]">{practice.practice_mode.replace(/_/g, ' ')}</span>}
         {practice.time_of_day && <span className="rounded-full px-3 py-1 border border-[#514124]">{practice.time_of_day.replace(/_/g, ' ')}</span>}
@@ -595,7 +594,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
       {practice.tags.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-4">
           {practice.tags.map((tag, index) => (
-            <span key={`${index}-${tag}`} className="rounded-full px-3 py-1 text-[11px] text-[#D3B98A]"
+            <span key={`${index}-${tag}`} className="rounded-full px-3 py-1 text-[length:var(--font-meta)] text-[#D3B98A]"
               style={{ border: '1px solid rgba(212,175,55,0.2)' }}>{tag}</span>
           ))}
         </div>
@@ -641,7 +640,7 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
             {[presentation.scriptureName, presentation.scriptureChapter ? `Chapter ${presentation.scriptureChapter}` : null,
               scriptureVerseRange(presentation.startVerse, presentation.endVerse)]
               .filter((item): item is string => typeof item === 'string')
-              .join(' · ') || 'Continue in the scripture library'}
+              .join(' Â· ') || 'Continue in the scripture library'}
           </p>
           {readingLoading && <ContentSkeleton />}
           {readingError && <p role="alert">{readingError} <button onClick={() => setReadingAttempt(value => value + 1)}>Retry</button></p>}
@@ -688,38 +687,29 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
         </section>
       )}
 
-      {practice.category === 'gratitude' && canWriteReflection && (
-        <>
-        {onOpenJournal && <section className="sadhana-parchment"><h2>Today I am grateful for…</h2><p>A small blessing. A quiet moment. A reason to give thanks.</p><button className="sadhana-primary" onClick={onOpenJournal}>Open my gratitude journal</button></section>}
-        <section className="rounded-2xl p-4 mb-4" style={{ background: '#17130c', border: '1px solid rgba(212,175,55,0.16)' }}>
-          <h2 className="font-cinzel text-sm text-[#EAB351] mb-2">Your reflection</h2>
-          <form onSubmit={addReflection}>
-            <textarea value={reflection} onChange={event => setReflection(event.target.value)}
-              rows={3} disabled={sessionClosed} className="w-full rounded-xl p-3 text-sm text-[#F3D992] bg-[#0d0b08] border border-[#514124]"
-              placeholder="Write a private reflection for this practice." />
-            <button type="submit" disabled={!reflection.trim() || completed || sessionClosed}
-              className="mt-2 rounded-full px-4 py-2 text-sm disabled:opacity-50"
-              style={{ background: '#D4AF37', color: '#100e08' }}>Submit entry</button>
-          </form>
-          {submittedReflections.length > 0 && (
-            <ul className="mt-3 space-y-2 text-sm text-[#D3B98A]">
-              {submittedReflections.map((entry, index) => <li key={`${index}-${entry}`} className="rounded-lg bg-[#0d0b08] p-3">{entry}</li>)}
-            </ul>
-          )}
+      {practice.category === 'gratitude' && (
+        <section className="sadhana-parchment">
+          <h2>Today’s Gratitude</h2>
+          <p>Reflect on three thoughtful questions and revisit your private entries.</p>
+          <button className="sadhana-primary" onClick={onOpenJournal} disabled={!onOpenJournal}>
+            {sessionClosed ? 'View Gratitude Reflections' : 'Open Today’s Gratitude'}
+          </button>
         </section>
-        </>
       )}
 
       {media.length > 0 && (
         <section className="flex flex-col gap-3 mb-4">
           <h2 className="font-cinzel text-sm text-[#EAB351]">Practice audio</h2>
-          {practice.category === 'mantra' && <p className="text-xs text-[#A18A67]">Listening progress saved: {audioProgressSeconds} seconds{runtime.audioCompleted ? ' · complete' : ''}</p>}
-          {audioElements}
+          {practice.category === 'mantra' && <p className="text-xs text-[#A18A67]">Listening progress saved: {audioProgressSeconds} seconds{runtime.audioCompleted ? ' Â· complete' : ''}</p>}
+          {renderAudio ? renderAudio((seconds, ended) => {
+            setAudioProgressSeconds(current => Math.max(current, Math.floor(seconds / 5) * 5));
+            if (ended) setRuntime(current => current.audioCompleted ? current : { ...current, audioCompleted: true });
+          }, sessionClosed) : audioElements}
           {audioError && <p role="alert" className="text-xs text-red-300">{audioError}</p>}
         </section>
       )}
 
-      {(completionRule === 'manual' || completionRule === 'audio_completed') && (
+      {(completionRule === 'manual' || completionRule === 'audio_completed') && practice.category !== 'gratitude' && (
         <button onClick={() => setRuntime(current => ({ ...current, manuallyCompleted: true }))}
           disabled={completed || sessionClosed || (completionRule === 'audio_completed' && !runtime.audioCompleted)} className="w-full rounded-full px-5 py-3 text-sm font-semibold disabled:opacity-60"
           style={{ background: completed ? '#4d432c' : '#D4AF37', color: '#100e08' }}>
@@ -727,12 +717,12 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
         </button>
       )}
       {completed && <p role="status" className="mt-3 text-center text-sm text-[#EAB351]">
-        {sessionStatus === 'completed' ? 'Practice complete and saved to your account.' : 'Practice complete. Saving your progress…'}
+        {sessionStatus === 'completed' ? 'Practice complete and saved to your account.' : 'Practice complete. Saving your progressâ€¦'}
       </p>}
-      {sessionStatus === 'completed' && <CompletionFeedback source={{ kind: 'sadhana_session', id: practiceSession.id, category: practice.category, readingUnits: completedReadingUnits }} ownerUid={practiceSession.firebase_uid}/>}
-      {sessionClosed && <button onClick={() => void startNewPracticeSession()} className="mt-3 w-full rounded-full border border-[#D4AF37]/40 px-5 py-3 text-sm text-[#F3D992]">Start a new session</button>}
+      {sessionStatus === 'completed' && practice.category !== 'gratitude' && practiceSession.customer_id && <CompletionFeedback source={{ kind: 'sadhana_session', id: practiceSession.id, category: practice.category, readingUnits: completedReadingUnits }} ownerUid={practiceSession.customer_id}/>}
+      {sessionClosed && practice.category !== 'gratitude' && <button onClick={() => void startNewPracticeSession()} className="mt-3 w-full rounded-full border border-[#D4AF37]/40 px-5 py-3 text-sm text-[#F3D992]">Start a new session</button>}
       <p role={progressError ? 'alert' : 'status'} className="mt-5 text-center text-xs leading-relaxed text-[#8d8067]">
-        {progressError || (savingProgress ? 'Saving your private practice progress…' : 'Progress syncs automatically and is scoped to this practice.')}
+        {progressError || (savingProgress ? 'Saving your private practice progressâ€¦' : 'Progress syncs automatically and is scoped to this practice.')}
       </p>
       {progressError && <button onClick={() => setRetrySave(value => value + 1)} className="mt-2 w-full text-center text-xs text-[#F3D992]">Retry save</button>}
       {sessionHistory.some(item => item.id !== practiceSession.id) && (
@@ -744,17 +734,17 @@ const PracticeSession: React.FC<PracticeSessionProps> = ({
                 <time className="text-xs text-[#A18A67]">{new Date(item.started_at).toLocaleString()}</time>
                 <p className="mt-1 text-xs text-[#D3B98A]">
                   {item.status === 'completed' ? 'Completed' : 'In progress'}
-                  {practice.category === 'japa' ? ` · ${item.repetition_count} repetitions · ${item.mala_count} malas` : ''}
-                  {practice.category === 'mantra' ? ` · ${item.audio_progress_seconds}s listened${item.audio_completed ? ' · complete' : ''}` : ''}
-                  {practice.category === 'gratitude' ? ` · ${item.submitted_entries} entr${item.submitted_entries === 1 ? 'y' : 'ies'}` : ''}
-                  {practice.category === 'scripture_reading' && item.reading_progress ? ` · verse ${item.reading_progress.verse_number}` : ''}
+                  {practice.category === 'japa' ? ` Â· ${item.repetition_count} repetitions Â· ${item.mala_count} malas` : ''}
+                  {practice.category === 'mantra' ? ` Â· ${item.audio_progress_seconds}s listened${item.audio_completed ? ' Â· complete' : ''}` : ''}
+                  {practice.category === 'gratitude' ? ` Â· ${item.submitted_entries} entr${item.submitted_entries === 1 ? 'y' : 'ies'}` : ''}
+                  {practice.category === 'scripture_reading' && item.reading_progress ? ` Â· verse ${item.reading_progress.verse_number}` : ''}
                 </p>
                 {practice.category === 'gratitude' && item.reflection_entries.map((entry, index) => (
                   <p key={`${item.id}-${index}`} className="mt-2 whitespace-pre-wrap text-sm text-[#F3D992]">{entry}</p>
                 ))}
               </article>
             ))}
-            {hasMoreHistory && <button disabled={loadingHistory} onClick={() => void loadMoreHistory()} className="w-full py-2 text-xs text-[#F3D992] disabled:opacity-50">{loadingHistory ? 'Loading…' : 'Load older sessions'}</button>}
+            {hasMoreHistory && <button disabled={loadingHistory} onClick={() => void loadMoreHistory()} className="w-full py-2 text-xs text-[#F3D992] disabled:opacity-50">{loadingHistory ? 'Loadingâ€¦' : 'Load older sessions'}</button>}
           </div>
         </details>
       )}

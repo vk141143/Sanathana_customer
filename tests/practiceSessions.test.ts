@@ -1,12 +1,54 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { build } from 'esbuild';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PracticeCategory, SadhanaPractice } from '../src/services/sadhana/practiceCatalog';
-import {
-  createPracticeSessionStore,
-  restorePracticeProgress,
-  type CustomerPracticeSession,
+import type {
+  CustomerPracticeSession,
+  createPracticeSessionStore as CreatePracticeSessionStore,
+  restorePracticeProgress as RestorePracticeProgress,
 } from '../src/services/sadhana/practiceSessions';
+
+type PracticeSessionModule = {
+  createPracticeSessionStore: typeof CreatePracticeSessionStore;
+  restorePracticeProgress: typeof RestorePracticeProgress;
+};
+
+const loadPracticeSessionModule = async (): Promise<PracticeSessionModule> => {
+  const built = await build({
+    entryPoints: ['src/services/sadhana/practiceSessions.ts'],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    packages: 'external',
+    plugins: [{
+      name: 'practice-session-test-auth',
+      setup(builder) {
+        builder.onResolve({ filter: /\/lib\/(auth|customerSupabase)$/ }, args => ({
+          path: args.path,
+          namespace: 'practice-session-test',
+        }));
+        builder.onLoad({ filter: /.*/, namespace: 'practice-session-test' }, args => ({
+          contents: args.path.endsWith('customerSupabase')
+            ? 'export const getCustomerSupabase = () => ({});'
+            : 'export const resolveCanonicalCustomer = async () => null;',
+          loader: 'js',
+        }));
+      },
+    }],
+  });
+  const module = { exports: {} as Record<string, unknown> };
+  new Function('require', 'module', 'exports', built.outputFiles[0].text)(
+    createRequire(import.meta.url),
+    module,
+    module.exports,
+  );
+  return module.exports as unknown as PracticeSessionModule;
+};
+
+const { createPracticeSessionStore, restorePracticeProgress } = await loadPracticeSessionModule();
 
 function practice(id: string, category: PracticeCategory): SadhanaPractice {
   return {
@@ -19,7 +61,7 @@ function practice(id: string, category: PracticeCategory): SadhanaPractice {
   };
 }
 
-function memoryDatabase(getAuthenticatedUid: () => string | null) {
+function memoryDatabase(getAuthenticatedCustomerId: () => string | null) {
   const rows: CustomerPracticeSession[] = [];
   const db = {
     from(table: string) {
@@ -38,9 +80,16 @@ function memoryDatabase(getAuthenticatedUid: () => string | null) {
       query.insert = ((input: Record<string, unknown>) => { action = 'insert'; values = input; return query; }) as never;
       query.update = ((input: Record<string, unknown>) => { action = 'update'; values = input; return query; }) as never;
       query.maybeSingle = (async () => {
-        const uid = getAuthenticatedUid();
+        const customerId = getAuthenticatedCustomerId();
         if (action === 'insert') {
-          if (!uid || values.firebase_uid !== uid) return { data: null, error: { code: '42501' } };
+          if (!customerId || values.customer_id !== customerId) return { data: null, error: { code: '42501' } };
+          if (rows.some(row => row.customer_id === customerId && row.client_session_key === values.client_session_key)) {
+            return { data: null, error: { code: '23505' } };
+          }
+          if (rows.some(row => row.customer_id === customerId && row.practice_id === values.practice_id &&
+              row.category === values.category && row.status === 'in_progress')) {
+            return { data: null, error: { code: '23505' } };
+          }
           const created = {
             id: `row-${rows.length + 1}`,
             client_session_key: String(values.client_session_key),
@@ -62,7 +111,7 @@ function memoryDatabase(getAuthenticatedUid: () => string | null) {
           rows.push(created);
           return { data: created, error: null };
         }
-        const ownedRows = rows.filter(row => row.firebase_uid === uid &&
+        const ownedRows = rows.filter(row => row.customer_id === customerId &&
           Object.entries(filters).every(([key, value]) => row[key as keyof CustomerPracticeSession] === value));
         if (action === 'update') {
           const row = ownedRows.find(item => item.id === filters.id);
@@ -74,8 +123,8 @@ function memoryDatabase(getAuthenticatedUid: () => string | null) {
       }) as never;
       query.single = (async () => query.maybeSingle()) as never;
       query.then = ((resolve: (result: { data: CustomerPracticeSession[]; error: null }) => unknown) => {
-        const uid = getAuthenticatedUid();
-        const matchingRows = rows.filter(row => row.firebase_uid === uid &&
+        const customerId = getAuthenticatedCustomerId();
+        const matchingRows = rows.filter(row => row.customer_id === customerId &&
           Object.entries(filters).every(([key, value]) => row[key as keyof CustomerPracticeSession] === value));
         matchingRows.sort((a, b) => b.started_at.localeCompare(a.started_at));
         return Promise.resolve({ data: matchingRows.slice(rangeStart, rangeEnd + 1), error: null }).then(resolve);
@@ -87,9 +136,10 @@ function memoryDatabase(getAuthenticatedUid: () => string | null) {
 }
 
 test('progress survives store recreation and completed state restores', async () => {
-  let uid: string | null = 'firebase-user-a';
+  let uid: string | null = 'fa70b7bb-593a-4a2d-b1ef-c1c84cb6434c';
   const { db } = memoryDatabase(() => uid);
-  const firstVisit = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  const getIdentity = async () => uid ? { customerId: uid, legacyFirebaseUid: 'legacy-user-a' } : null;
+  const firstVisit = createPracticeSessionStore(() => db, getIdentity);
   const selectedPractice = practice('practice-japa', 'japa');
   const session = await firstVisit.loadOrStart(selectedPractice);
   const completed = await firstVisit.save(selectedPractice, session, {
@@ -105,7 +155,7 @@ test('progress survives store recreation and completed state restores', async ()
   }, 'completed');
   assert.equal(completed.status, 'completed');
 
-  const afterRefresh = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  const afterRefresh = createPracticeSessionStore(() => db, getIdentity);
   const restored = await afterRefresh.loadOrStart(selectedPractice);
   assert.equal(restored.id, session.id);
   assert.deepEqual(restorePracticeProgress(restored), {
@@ -119,13 +169,34 @@ test('progress survives store recreation and completed state restores', async ()
     manuallyCompleted: true,
     readingProgress: null,
   });
-  assert.equal(restored.firebase_uid, 'firebase-user-a');
+  assert.equal(restored.customer_id, uid);
+  assert.equal(restored.firebase_uid, null);
+});
+
+test('a stable session key resolves duplicate same-day session starts to the existing record', async () => {
+  let uid: string | null = 'fa70b7bb-593a-4a2d-b1ef-c1c84cb6434c';
+  const { db, rows } = memoryDatabase(() => uid);
+  const store = createPracticeSessionStore(() => db, async () => uid ? { customerId: uid, legacyFirebaseUid: null } : null);
+  const gratitude = practice('practice-gratitude', 'gratitude');
+  const key = '00000000-0000-4000-8000-202603190000';
+  const session = await store.loadOrStart(gratitude, key);
+  const completed = await store.save(gratitude, session, {
+    elapsedSeconds: 0, repetitions: 0, malaCount: 0, submittedEntries: 3,
+    reflectionEntries: ['First', 'Second', 'Third'], audioProgressSeconds: 0,
+    audioCompleted: false, manuallyCompleted: true, readingProgress: null,
+  }, 'completed');
+  const duplicate = await store.startNew(gratitude, key);
+
+  assert.equal(rows.length, 1);
+  assert.equal(duplicate.id, completed.id);
+  assert.equal(duplicate.status, 'completed');
+  assert.deepEqual(duplicate.reflection_entries, ['First', 'Second', 'Third']);
 });
 
 test('practice IDs do not share counters, reflections, audio or scripture progress', async () => {
-  let uid: string | null = 'firebase-user-a';
+  let uid: string | null = 'fa70b7bb-593a-4a2d-b1ef-c1c84cb6434c';
   const { db } = memoryDatabase(() => uid);
-  const store = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  const store = createPracticeSessionStore(() => db, async () => uid ? { customerId: uid, legacyFirebaseUid: null } : null);
   const japa = practice('practice-japa', 'japa');
   const mantra = practice('practice-mantra', 'mantra');
   const japaSession = await store.loadOrStart(japa);
@@ -161,9 +232,9 @@ test('practice IDs do not share counters, reflections, audio or scripture progre
 });
 
 test('history is scoped to the practice and paginated without dropping older sessions', async () => {
-  let uid: string | null = 'firebase-user-a';
+  let uid: string | null = 'fa70b7bb-593a-4a2d-b1ef-c1c84cb6434c';
   const { db } = memoryDatabase(() => uid);
-  const store = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  const store = createPracticeSessionStore(() => db, async () => uid ? { customerId: uid, legacyFirebaseUid: null } : null);
   const selectedPractice = practice('practice-japa', 'japa');
   let session = await store.loadOrStart(selectedPractice);
   for (let index = 0; index < 21; index += 1) {
@@ -192,16 +263,16 @@ test('history is scoped to the practice and paginated without dropping older ses
   assert.ok([...firstPage.sessions, ...secondPage.sessions].every(item => item.practice_id === selectedPractice.id));
 });
 
-test('a different signed-in Firebase identity cannot load or update another user session', async () => {
-  let uid: string | null = 'firebase-user-a';
+test('a different Supabase identity cannot load or update another user session', async () => {
+  let uid: string | null = 'fa70b7bb-593a-4a2d-b1ef-c1c84cb6434c';
   const { db } = memoryDatabase(() => uid);
   const practiceJapa = practice('practice-japa', 'japa');
-  const ownerStore = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  const ownerStore = createPracticeSessionStore(() => db, async () => uid ? { customerId: uid, legacyFirebaseUid: 'legacy-a' } : null);
   const ownerSession = await ownerStore.loadOrStart(practiceJapa);
   uid = null;
   await assert.rejects(ownerStore.loadOrStart(practiceJapa), /Sign in/);
-  uid = 'firebase-user-b';
-  const otherStore = createPracticeSessionStore(() => db, async () => uid ? { uid } : null);
+  uid = 'bb3e2886-2037-42d9-98ad-8e760daef818';
+  const otherStore = createPracticeSessionStore(() => db, async () => uid ? { customerId: uid, legacyFirebaseUid: 'legacy-a' } : null);
   const otherSession = await otherStore.loadOrStart(practiceJapa);
   assert.notEqual(otherSession.id, ownerSession.id);
   await assert.rejects(otherStore.save(practiceJapa, ownerSession, {

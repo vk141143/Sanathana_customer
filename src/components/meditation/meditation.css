@@ -1,0 +1,1261 @@
+.meditation-view {
+  --meditation-gold: #efbd56;
+  --meditation-champagne: #ffe2a0;
+  --meditation-ivory: #fff3da;
+  --meditation-brown: #1b0d06;
+  position: relative;
+  width: min(100%, 34rem);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+  color: var(--meditation-ivory);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(128, 58, 15, .16), transparent 42%),
+    #120903;
+}
+
+.meditation-view button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.meditation-icon-button {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(239, 189, 86, .28);
+  border-radius: 50%;
+  color: var(--meditation-champagne);
+  background: rgba(25, 12, 6, .72);
+}
+
+.meditation-home-hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  min-height: 420px;
+  max-height: 740px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #2a1208;
+}
+
+.meditation-home-hero::before,
+.meditation-home-hero::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+}
+
+.meditation-home-hero::before {
+  background:
+    linear-gradient(180deg, rgba(16, 7, 3, .28) 0%, rgba(16, 7, 3, .08) 24%, transparent 42%, rgba(18, 9, 3, .08) 78%, rgba(18, 9, 3, .72) 100%),
+    url("/med3.webp") center center / cover no-repeat;
+}
+
+.meditation-home-hero::after {
+  background: radial-gradient(ellipse at 50% 46%, transparent 24%, rgba(22, 8, 2, .16) 86%);
+}
+
+.meditation-home-top {
+  position: absolute;
+  z-index: 1;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  right: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.meditation-home-title {
+  position: absolute;
+  z-index: 1;
+  top: max(42px, env(safe-area-inset-top, 0px));
+  right: 18px;
+  left: 18px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  text-shadow: 0 2px 18px rgba(15, 5, 1, .95);
+}
+
+.meditation-home-lotus {
+  display: block;
+  width: 44px;
+  height: 38px;
+  margin-bottom: 0;
+  color: #f0c873;
+  filter: drop-shadow(0 0 10px rgba(241, 190, 91, .42));
+}
+
+.meditation-home-title h1 {
+  margin: 0;
+  color: #fff2d6;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: clamp(2rem, 9.5vw, 2.65rem);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.meditation-home-title p {
+  margin: 2px 0 0;
+  color: #f4d492;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: var(--font-body);
+  letter-spacing: .055em;
+}
+
+.meditation-home-hero[data-intro="active"] .meditation-home-lotus {
+  animation: meditation-lotus-reveal 720ms cubic-bezier(.2, .7, .25, 1) both;
+}
+
+.meditation-home-hero[data-intro="active"] .meditation-home-title h1 {
+  animation: meditation-title-reveal 960ms cubic-bezier(.2, .7, .25, 1) 850ms both;
+}
+
+.meditation-home-hero[data-intro="active"] .meditation-home-title p {
+  animation: meditation-tagline-reveal 800ms cubic-bezier(.2, .7, .25, 1) 1.96s both;
+}
+
+@keyframes meditation-lotus-reveal {
+  from {
+    opacity: 0;
+    filter: blur(7px) drop-shadow(0 0 0 rgba(241, 190, 91, 0));
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0) drop-shadow(0 0 12px rgba(241, 190, 91, .68));
+    transform: translateY(0);
+  }
+}
+
+@keyframes meditation-title-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+    filter: blur(8px);
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    clip-path: inset(0);
+    filter: blur(0);
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes meditation-tagline-reveal {
+  from {
+    filter: blur(6px);
+    opacity: 0;
+    transform: translateY(7px);
+  }
+
+  to {
+    filter: blur(0);
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.meditation-home-sections {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 22px;
+  padding: 0 16px 24px;
+  margin-top: -1px;
+}
+
+.meditation-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 11px;
+}
+
+.meditation-section-heading h2 {
+  margin: 0;
+  color: #f6d69a;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.meditation-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  color: var(--meditation-gold);
+  background: transparent;
+  font-size: var(--font-caption);
+  font-weight: 700;
+}
+
+.meditation-feature-card,
+.meditation-progress-card,
+.meditation-quick-card,
+.meditation-library-card {
+  border: 1px solid rgba(225, 148, 48, .3);
+  background: linear-gradient(135deg, rgba(75, 35, 14, .94), rgba(34, 15, 7, .98));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .25);
+}
+
+.meditation-feature-card {
+  display: flex;
+  min-height: 98px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.meditation-lotus-badge {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255, 208, 112, .4);
+  border-radius: 50%;
+  color: #ffd77d;
+  background: radial-gradient(circle, rgba(229, 148, 43, .28), rgba(54, 25, 9, .8));
+}
+
+.meditation-feature-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.meditation-feature-copy h3,
+.meditation-feature-copy p {
+  margin: 0;
+}
+
+.meditation-feature-copy h3 {
+  color: #fff0cf;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.16rem;
+}
+
+.meditation-feature-copy p {
+  margin-top: 3px;
+  color: rgba(255, 239, 211, .7);
+  font-size: var(--font-caption);
+  line-height: 1.35;
+}
+
+.meditation-play-button {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #361704;
+  background: linear-gradient(145deg, #ffe08b, #edae35);
+  box-shadow: 0 4px 16px rgba(241, 168, 43, .28);
+}
+
+.meditation-category-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.meditation-quick-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 9px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.meditation-category-row::-webkit-scrollbar,
+.meditation-quick-row::-webkit-scrollbar {
+  display: none;
+}
+
+.meditation-category-card {
+  position: relative;
+  display: flex;
+  width: 96px;
+  min-width: 96px;
+  height: 112px;
+  flex: 0 0 96px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  overflow: hidden;
+  padding: 12px 8px 10px;
+  border: 1px solid rgba(255, 199, 98, .36);
+  border-radius: 16px;
+  color: #fff1d2;
+  background: #3a1c0c;
+  text-align: center;
+  isolation: isolate;
+}
+
+.meditation-category-card::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+  background: linear-gradient(180deg, rgba(17, 7, 2, .08), rgba(15, 6, 2, .9));
+}
+
+.meditation-category-card img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .9;
+}
+
+.meditation-category-symbol {
+  z-index: 0;
+  flex: 0 0 auto;
+  color: #f5cd79;
+  filter: drop-shadow(0 0 7px rgba(245, 180, 62, .5));
+}
+
+.meditation-category-card span {
+  z-index: 0;
+  overflow-wrap: anywhere;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: var(--font-secondary);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.meditation-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px;
+  border-radius: 18px;
+  text-align: left;
+}
+
+.meditation-progress-card--unavailable {
+  cursor: default;
+}
+
+.meditation-progress-mark {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 2px solid rgba(244, 181, 62, .82);
+  border-radius: 50%;
+  color: #ffda7e;
+  background: radial-gradient(circle, rgba(232, 157, 41, .18), transparent 70%);
+}
+
+.meditation-progress-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.meditation-progress-copy strong,
+.meditation-progress-copy span {
+  display: block;
+}
+
+.meditation-progress-copy strong {
+  color: #ffe9bb;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.06rem;
+}
+
+.meditation-progress-copy span {
+  margin-top: 2px;
+  color: rgba(255, 239, 211, .68);
+  font-size: var(--font-caption);
+  line-height: 1.4;
+}
+
+.meditation-quick-card {
+  min-width: 102px;
+  padding: 12px 10px;
+  border-radius: 15px;
+  color: #ffe9bb;
+  text-align: left;
+}
+
+.meditation-quick-card:disabled {
+  opacity: .45;
+}
+
+.meditation-quick-card strong,
+.meditation-quick-card span {
+  display: block;
+}
+
+.meditation-quick-card strong {
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.06rem;
+}
+
+.meditation-quick-card span {
+  margin-top: 3px;
+  color: rgba(255, 239, 211, .66);
+  font-size: var(--font-meta);
+}
+
+.meditation-screen-header {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: max(9px, env(safe-area-inset-top, 0px)) 15px 9px;
+  border-bottom: 1px solid rgba(228, 166, 68, .15);
+  background: rgba(22, 10, 4, .94);
+  backdrop-filter: blur(14px);
+}
+
+.meditation-screen-header h1 {
+  margin: 0;
+  color: #ffe5ad;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.34rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.meditation-header-spacer {
+  width: 42px;
+  flex: 0 0 auto;
+}
+
+.meditation-library-content {
+  padding: 18px 15px 26px;
+}
+
+.meditation-filter-list {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 0 17px;
+  scrollbar-width: none;
+}
+
+.meditation-filter-pill {
+  min-height: 35px;
+  padding: 0 15px;
+  border: 1px solid rgba(230, 165, 59, .25);
+  border-radius: 999px;
+  color: #f1d8ae;
+  background: rgba(62, 31, 14, .72);
+  font-size: var(--font-secondary);
+  white-space: nowrap;
+}
+
+.meditation-filter-pill[aria-pressed="true"] {
+  border-color: #f6c45c;
+  color: #2a1606;
+  background: linear-gradient(135deg, #ffe18d, #eaa931);
+  font-weight: 700;
+}
+
+.meditation-library-list {
+  display: grid;
+  gap: 11px;
+}
+
+.meditation-library-card {
+  display: flex;
+  min-height: 100px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border-radius: 16px;
+  color: inherit;
+  text-align: left;
+}
+
+.meditation-library-art {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(246, 190, 84, .6), transparent 20%),
+    linear-gradient(145deg, #9b5820, #241006 76%);
+}
+
+.meditation-library-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.meditation-library-art-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: #ffd77d;
+}
+
+.meditation-library-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.meditation-library-info h2 {
+  margin: 0;
+  overflow: hidden;
+  color: #ffe9bb;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.14rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meditation-library-info p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 3px 0 6px;
+  color: rgba(255, 239, 211, .67);
+  font-size: var(--font-caption);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meditation-library-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #e8bd70;
+  font-size: var(--font-meta);
+}
+
+.meditation-session {
+  position: relative;
+  display: flex;
+  min-height: min(790px, 100dvh);
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding-bottom: 20px;
+  isolation: isolate;
+}
+
+.meditation-session::before,
+.meditation-session::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+}
+
+.meditation-session::before {
+  background:
+    linear-gradient(180deg, rgba(15, 7, 4, .48), rgba(20, 8, 4, .12) 34%, rgba(18, 8, 4, .8) 69%, #120903 100%);
+}
+
+.meditation-session::after {
+  background: radial-gradient(ellipse at 50% 40%, transparent 5%, rgba(13, 5, 2, .45) 80%);
+}
+
+.meditation-session-art {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: .8;
+}
+
+.meditation-session::before {
+  z-index: -1;
+}
+
+.meditation-session-top {
+  display: flex;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 16px 0;
+}
+
+.meditation-session-body {
+  display: grid;
+  justify-items: center;
+  padding: 18px 24px 12px;
+  text-align: center;
+}
+
+.meditation-session-lotus {
+  width: min(56vw, 208px);
+  height: min(56vw, 208px);
+  object-fit: contain;
+  filter: drop-shadow(0 8px 28px rgba(253, 182, 63, .34));
+}
+
+.meditation-session-body h1 {
+  margin: 12px 0 3px;
+  color: #fff0ce;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: clamp(1.65rem, 7vw, 2.15rem);
+  font-weight: 500;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
+}
+
+.meditation-session-body p {
+  margin: 0;
+  color: #f3d9a8;
+  font-size: var(--font-body);
+}
+
+.meditation-playback {
+  width: 100%;
+  max-width: 31rem;
+  padding: 0 18px;
+}
+
+.meditation-progress-range {
+  width: 100%;
+  height: 5px;
+  accent-color: #ffc34b;
+}
+
+.meditation-time-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: rgba(255, 234, 195, .72);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.meditation-player-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 9vw, 46px);
+  margin: 17px 0 20px;
+}
+
+.meditation-player-controls button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 0;
+  color: #f9d991;
+  background: transparent;
+}
+
+.meditation-player-controls .meditation-main-play {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  color: #291403;
+  background: linear-gradient(145deg, #ffedb0, #f3bd4d);
+  box-shadow: 0 5px 24px rgba(238, 164, 47, .28);
+}
+
+.meditation-session-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid rgba(248, 192, 87, .13);
+  padding: 12px 12px 0;
+}
+
+.meditation-session-actions button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  border: 0;
+  color: #e9c985;
+  background: transparent;
+  font-size: var(--font-meta);
+}
+
+.meditation-script-page {
+  padding-bottom: 22px;
+}
+
+.meditation-script-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.meditation-script-card {
+  position: relative;
+  display: flex;
+  min-height: min(54vh, 500px);
+  flex-direction: column;
+  justify-content: center;
+  margin: 12px 14px 20px;
+  padding: clamp(25px, 7vw, 38px) clamp(22px, 7vw, 38px);
+  border: 5px double rgba(112, 55, 15, .62);
+  border-radius: 13px;
+  color: #321806;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 246, 210, .94), transparent 65%),
+    linear-gradient(135deg, #f3cf86, #f7e0ad 42%, #e8bd70);
+  box-shadow: inset 0 0 0 2px rgba(255, 236, 177, .72), 0 17px 35px rgba(0, 0, 0, .32);
+  text-align: center;
+}
+
+.meditation-script-ornament {
+  margin-bottom: 15px;
+  color: #a76b20;
+}
+
+.meditation-script-card h1 {
+  margin: 0 0 17px;
+  color: #351a08;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: clamp(1.5rem, 6vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.meditation-script-text {
+  max-height: 42vh;
+  overflow: auto;
+  color: #4a2a12;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: var(--meditation-script-size, 1.08rem);
+  line-height: 1.68;
+  white-space: pre-line;
+}
+
+.meditation-script-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 0 16px;
+}
+
+.meditation-script-navigation button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid rgba(241, 188, 75, .36);
+  border-radius: 50%;
+  color: #f5ca6d;
+  background: rgba(74, 34, 12, .7);
+}
+
+.meditation-script-navigation button:disabled {
+  opacity: .35;
+}
+
+.meditation-script-navigation span {
+  min-width: 68px;
+  color: #f8e4bf;
+  font-size: var(--font-secondary);
+  text-align: center;
+}
+
+.meditation-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(6, 3, 1, .72);
+  backdrop-filter: blur(4px);
+}
+
+.meditation-sheet {
+  width: min(100%, 34rem);
+  max-height: min(76dvh, 600px);
+  overflow: auto;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid rgba(242, 188, 77, .32);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  color: #fff0d0;
+  background: linear-gradient(160deg, #48230e, #1a0c05 72%);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, .42);
+}
+
+.meditation-sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.meditation-sheet-heading h2 {
+  margin: 0;
+  color: #ffe3a2;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.5rem;
+}
+
+.meditation-duration-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.meditation-duration-options button,
+.meditation-sheet-action {
+  min-height: 43px;
+  border: 1px solid rgba(242, 188, 77, .3);
+  border-radius: 12px;
+  color: #f8e6c6;
+  background: rgba(80, 40, 16, .64);
+}
+
+.meditation-duration-options button[aria-pressed="true"] {
+  color: #331a07;
+  background: linear-gradient(135deg, #ffe291, #eba930);
+  font-weight: 700;
+}
+
+.meditation-sheet-action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.meditation-empty-state {
+  padding: 22px 16px;
+  border: 1px solid rgba(240, 182, 73, .24);
+  border-radius: 16px;
+  color: rgba(255, 239, 211, .76);
+  background: rgba(55, 26, 11, .65);
+  text-align: center;
+}
+
+.meditation-inline-error {
+  margin: 10px 15px;
+  padding: 10px 12px;
+  border: 1px solid rgba(236, 120, 81, .38);
+  border-radius: 12px;
+  color: #ffd0bc;
+  background: rgba(93, 30, 13, .52);
+  font-size: var(--font-secondary);
+}
+
+.meditation-session-complete {
+  margin: 0 auto 10px;
+  color: #ffe3a2;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.12rem;
+  text-align: center;
+}
+
+@media (max-height: 720px) {
+  .meditation-session {
+    min-height: 700px;
+  }
+
+  .meditation-session-lotus {
+    width: min(43vw, 160px);
+    height: min(43vw, 160px);
+  }
+}
+
+.meditation-album-library {
+  min-height: 100dvh;
+}
+
+.meditation-album-player {
+  position: sticky;
+  bottom: 0;
+  margin-top: 18px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(242, 188, 77, .22);
+  background: linear-gradient(160deg, #3a1a08, #160a03 80%);
+}
+
+.meditation-album-player-title {
+  margin-bottom: 10px;
+  overflow: hidden;
+  color: #ffe9bb;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: var(--font-reading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.silent-meditation-page {
+  min-height: 100dvh;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(ellipse at 50% 12%, #4a260d66, transparent 60%), #1b0b05;
+}
+.silent-guidance-card {
+  min-height: min(54vh, 520px);
+  margin-top: 18px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.silent-guidance-card h1 {
+  width: 100%;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.silent-guidance-text {
+  width: 100%;
+  color: #4a2a12;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: var(--meditation-script-size, 1.08rem);
+  line-height: 1.75;
+}
+.silent-guidance-text p {
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+}
+.silent-guidance-navigation,
+.silent-instructions-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 18px;
+  color: #f1d5a4;
+}
+.silent-guidance-navigation button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e6b65b66;
+  border-radius: 50%;
+  color: #f8d78f;
+  background: #3a1a0b;
+  font-size: 1.5rem;
+}
+.silent-guidance-navigation button:disabled {
+  opacity: .35;
+}
+.silent-instructions-footer {
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  text-align: center;
+}
+.silent-instructions-footer p {
+  margin: 0;
+  font-size: var(--font-body);
+}
+.silent-primary-action {
+  justify-content: center;
+  min-height: 52px;
+  border: 0;
+  border-radius: 999px;
+  color: #2d1707;
+  background: linear-gradient(145deg, #ffe08b, #edae35);
+  font-weight: 700;
+  box-shadow: 0 7px 22px #e69c3329;
+}
+.silent-settings,
+.silent-active-content,
+.silent-complete-copy,
+.silent-complete-actions {
+  display: grid;
+  justify-items: center;
+  padding: 18px 20px 0;
+}
+.silent-selected-title {
+  margin: 8px 0 18px;
+  color: #ffe3a5;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.25rem;
+  text-align: center;
+}
+.silent-timer-ring {
+  display: grid;
+  width: min(62vw, 260px);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #1b0b05 58%, transparent 59%),
+    conic-gradient(#edb84d var(--timer-progress, 100%), #5a391d 0);
+  box-shadow: 0 0 24px #d9a33a33, inset 0 0 28px #f1bf5a18;
+}
+.silent-timer-ring span {
+  color: #ffe7ae;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: clamp(2.5rem, 12vw, 4.1rem);
+  font-variant-numeric: tabular-nums;
+}
+.silent-settings .meditation-duration-options {
+  width: 100%;
+  max-width: 500px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 22px 0 12px;
+}
+.silent-setting-toggle {
+  display: flex;
+  width: 100%;
+  max-width: 500px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin: 5px 0 14px;
+  padding: 0 12px;
+  border: 1px solid #e6b65b38;
+  border-radius: 12px;
+  color: #f1d5a4;
+  background: #43210f66;
+}
+.silent-setting-toggle input,
+.silent-complete-actions input {
+  accent-color: #efb849;
+}
+.silent-settings > .silent-primary-action {
+  width: 100%;
+  max-width: 500px;
+}
+.silent-active-content {
+  min-height: calc(100dvh - 90px);
+  align-content: center;
+  padding-top: 30px;
+}
+.silent-active-content > p {
+  margin: 18px 0 8px;
+  color: #f1d5a4;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.15rem;
+}
+.silent-active-actions,
+.silent-confirm-actions,
+.silent-complete-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.silent-active-actions {
+  grid-template-columns: repeat(2, minmax(120px, 160px));
+}
+.silent-active-actions button,
+.silent-confirm-actions button {
+  min-height: 48px;
+  border: 1px solid #e6b65b55;
+  border-radius: 999px;
+  color: #f1d5a4;
+  background: #43210f;
+}
+.silent-confirm-actions {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 20px;
+}
+.silent-confirm-actions .silent-primary-action {
+  color: #2d1707;
+}
+.silent-complete-page {
+  display: flex;
+  flex-direction: column;
+}
+.silent-complete-art {
+  display: grid;
+  height: min(43vh, 390px);
+  place-items: center;
+  background:
+    linear-gradient(180deg, transparent 45%, #1b0b05 100%),
+    radial-gradient(ellipse at 50% 40%, #f0b84a55, #3b1b0a 48%, #1b0b05 72%);
+}
+.silent-complete-art span {
+  display: grid;
+  width: 150px;
+  height: 150px;
+  place-items: center;
+  border: 2px solid #dca84d;
+  border-radius: 50%;
+  color: #ffda82;
+  background: radial-gradient(circle, #c78a3255, #1b0b05);
+  box-shadow: 0 0 38px #dda74655;
+  font-size: 4rem;
+}
+.silent-complete-copy {
+  margin-top: -24px;
+  text-align: center;
+}
+.silent-complete-copy h2 {
+  margin: 0;
+  color: #ffe4ab;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 1.8rem;
+}
+.silent-complete-copy p {
+  margin: 8px 0 14px;
+  color: #e9d2ab;
+}
+.silent-complete-copy strong {
+  color: #efbe61;
+  font-size: var(--font-body);
+}
+.silent-complete-actions {
+  width: 100%;
+  margin: auto 0 0;
+  padding-bottom: 20px;
+}
+.silent-complete-actions button {
+  width: 100%;
+  max-width: 500px;
+  justify-content: center;
+  border-radius: 999px;
+}
+.silent-complete-actions button:not(.silent-primary-action) {
+  color: #f1d5a4;
+  background: transparent;
+}
+@media (max-width: 380px) {
+  .silent-settings .meditation-duration-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .silent-confirm-actions,
+  .silent-active-actions {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meditation-view *,
+  .meditation-view *::before,
+  .meditation-view *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+
+  .meditation-home-hero[data-intro="active"] .meditation-home-lotus,
+  .meditation-home-hero[data-intro="active"] .meditation-home-title h1,
+  .meditation-home-hero[data-intro="active"] .meditation-home-title p {
+    animation: none !important;
+    clip-path: none;
+    filter: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Reference proportions shared by Home, Library, Player and Script. */
+.meditation-view {
+  --med-bg: #1b0b05;
+  --med-card: #3b1a0b;
+  --med-gold: #e9ad42;
+  --med-border: rgba(230, 176, 84, .28);
+  background: radial-gradient(ellipse at 50% 15%, #41200866, transparent 65%), var(--med-bg);
+}
+.meditation-view button { cursor: pointer; }
+.meditation-view button:disabled { cursor: default; opacity: .4; }
+.meditation-view button:focus-visible, .meditation-view summary:focus-visible, .meditation-view input:focus-visible { outline: 2px solid #ffd875; outline-offset: 4px; }
+.meditation-icon-button { width: 44px; height: 44px; border-color: transparent; background: transparent; }
+.meditation-home-hero { aspect-ratio: auto; height: clamp(300px, 88vw, 440px); min-height: 0; max-height: none; }
+.meditation-home-hero::before { background-position: center 66%; }
+.meditation-home-title { top: max(12px, env(safe-area-inset-top, 0px)); pointer-events: none; }
+.meditation-home-title h1 { font-size: clamp(1.8rem, 7vw, 2.3rem); }
+.meditation-home-title p { font-family: inherit; font-size: var(--font-caption); letter-spacing: .02em; }
+.meditation-home-lotus { width: 34px; height: 30px; }
+.meditation-home-top { top: max(28px, env(safe-area-inset-top, 0px)); left: 8px; right: 8px; }
+.meditation-home-sections { gap: 18px; padding: 0 12px 24px; margin-top: -6px; }
+.meditation-feature-card { min-height: 96px; padding: 12px; gap: 10px; border-color: #b16a24; border-radius: 17px; box-shadow: inset 0 0 20px #c9801918, 0 6px 18px #0004; }
+.meditation-feature-copy p { color: #ead2ae; }
+.meditation-feature-copy .meditation-library-meta { margin-top: 5px; }
+.meditation-section-heading { gap: 5px; margin-bottom: 10px; }
+.meditation-section-heading h2 { display: flex; align-items: center; gap: 6px; font-size: 1.25rem; }
+.meditation-text-link { min-height: 44px; flex-shrink: 0; }
+.meditation-category-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; overflow: visible; }
+.meditation-category-card { width: 100%; min-width: 0; height: 104px; padding: 10px 4px; border-radius: 12px; }
+.meditation-category-card span { font-family: inherit; font-size: var(--font-caption); line-height: 1.25; }
+@media (max-width: 375px) {
+  .meditation-category-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meditation-category-card { height: auto; min-height: 104px; padding: 12px 8px; }
+  .meditation-category-card span { overflow-wrap: normal; line-height: 1.5; }
+}
+.meditation-progress-card { padding: 12px; border-radius: 15px; }
+.meditation-progress-copy strong { font-size: 1.1rem; }
+.meditation-screen-header { border: 0; min-height: 72px; background: #1b0b05e8; }
+.meditation-screen-header h1 { font-size: 1.5rem; }
+.meditation-type-filters { margin: 0 15px; padding-bottom: 6px; gap: 4px; }
+.meditation-filter-pill { min-height: 44px; flex: 1; padding: 0 13px; font-size: var(--font-body); }
+.meditation-library-content { padding-top: 12px; padding-bottom: 16px; }
+.meditation-library-card { min-height: 94px; padding: 6px; gap: 10px; border-radius: 15px; }
+.meditation-library-art { width: 80px; height: 86px; border-radius: 11px; }
+.meditation-library-info h2 { white-space: normal; overflow-wrap: anywhere; font-family: inherit; font-size: var(--font-reading); line-height: 1.3; }
+.meditation-library-info p { font-size: var(--font-secondary); color: #ecd5b4; }
+.meditation-library-meta { flex-wrap: wrap; font-size: var(--font-caption); gap: 3px; }
+.meditation-library-card .meditation-play-button { width: 36px; height: 36px; margin: 0 3px; }
+.meditation-artwork { display: grid; place-items: center; color: #ffd875; background: radial-gradient(ellipse at 50% 35%, #c68431, #51270f 48%, #241006); }
+.meditation-artwork > svg { position: absolute; }
+.meditation-artwork > img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.meditation-bell-settings { margin: 12px 15px; padding: 14px; color: #d0b48b; border: 1px solid var(--med-border); border-radius: 12px; font-size: var(--font-body); }
+.meditation-bell-settings summary { cursor: pointer; min-height: 30px; }
+.meditation-bell-settings select { display: block; width: 100%; margin-top: 10px; padding: 10px; background: #3b1a0b; color: #fff0d2; border: 1px solid var(--med-border); border-radius: 8px; }
+.meditation-session { min-height: min(780px, calc(100dvh - 80px)); justify-content: flex-start; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+.meditation-session-art { height: 65%; opacity: 1; }
+.meditation-session-art > img { object-position: center; }
+.meditation-session::before { background: linear-gradient(180deg, #1b0b0520 20%, transparent 35%, #1b0b05 67%); }
+.meditation-session::after { background: linear-gradient(90deg, #1b0b0526, transparent 50%, #1b0b0526); }
+.meditation-session-top { min-height: 62px; }
+.meditation-session-body { padding: 0 22px 24px; }
+.meditation-session-art-space { height: clamp(220px, 65vw, 350px); }
+.meditation-session-body h1 { font-size: 1.65rem; margin-top: 12px; }
+.meditation-session-body p { font-size: var(--font-body); }
+.meditation-playback { margin: auto auto 0; padding: 0 24px; }
+.meditation-player-controls { justify-content: space-between; gap: 8px; margin: 20px 0; }
+.meditation-player-controls button { width: 44px; height: 44px; flex-shrink: 0; }
+.meditation-player-controls button[aria-pressed="true"] { color: #ffbd38; }
+.meditation-player-controls .meditation-main-play { width: 64px; height: 64px; }
+.meditation-progress-range { appearance: none; display: block; height: 6px; margin: 10px 0; border-radius: 9px; background: linear-gradient(to right, #ffc94f var(--meditation-progress, 0%), #654134 var(--meditation-progress, 0%)); cursor: pointer; }
+.meditation-progress-range::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #ffdb78; }
+.meditation-progress-range::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #ffdb78; }
+.meditation-time-row { font-size: var(--font-caption); color: #f3d9a8; }
+.meditation-session-actions { border: 0; padding: 4px 18px 0; }
+.meditation-session-actions button { min-height: 48px; font-size: var(--font-caption); }
+.meditation-script-toolbar { padding-top: 0; }
+.meditation-script-toolbar button { min-width: 44px; justify-content: center; }
+.meditation-script-card { min-height: 58dvh; margin: 12px 20px 20px; padding: 38px 28px; justify-content: flex-start; border: 4px double #ac6b29; border-radius: 12px; text-align: left; background: radial-gradient(ellipse at center, #ffe8ad, #f6d08b 72%, #d89b4c); box-shadow: inset 0 0 24px #a8622440, 0 15px 35px #0005; }
+.meditation-script-card::before { content: ''; position: absolute; inset: 7px; border: 1px solid #ac6b2955; border-radius: 18px 3px; pointer-events: none; }
+.meditation-script-ornament { position: absolute; top: -20px; left: calc(50% - 15px); color: #ffd875; filter: drop-shadow(0 2px 3px #8b4807); }
+.meditation-script-card h1 { text-align: center; font-size: 1.65rem; }
+.meditation-script-text { max-height: none; overflow: visible; overflow-wrap: anywhere; color: #321806; line-height: 1.8; }
+.meditation-script-navigation { justify-content: space-evenly; }
+.meditation-script-navigation button { border: 0; background: transparent; }
+.meditation-script-navigation span { padding: 7px 14px; border-radius: 30px; background: #11070166; }
+.meditation-skeleton-list { display: grid; gap: 11px; }
+.meditation-skeleton { display: flex; align-items: center; gap: 12px; height: 100px; padding: 8px; border: 1px solid var(--med-border); border-radius: 15px; background: #3b1a0b; animation: meditation-skeleton-pulse 1.6s ease-in-out infinite alternate; }
+.meditation-skeleton i { width: 80px; height: 82px; border-radius: 10px; background: #78461f; }
+.meditation-skeleton span { flex: 1; height: 35px; border-radius: 5px; background: #78461f; }
+.meditation-skeleton b { width: 34px; height: 34px; border-radius: 50%; background: #ad7939; }
+@keyframes meditation-skeleton-pulse { to { opacity: .5; } }
+@media (max-width: 375px) { .meditation-library-art { width: 70px; height: 82px; } .meditation-library-card { gap: 8px; } .meditation-section-heading h2 { font-size: 1.15rem; } }
+.meditation-screen-header h1 { font-size: 1.25rem; line-height: 1.25; }
+.meditation-session-body h1 { font-size: 1.5rem; }
+.meditation-session-art { height: 59%; }
+.meditation-session-body { position: relative; z-index: 1; }
+.meditation-session::before { background: linear-gradient(180deg, #1b0b0510 25%, #1b0b0540 40%, #1b0b05 59%); }

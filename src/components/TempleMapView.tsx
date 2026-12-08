@@ -14,7 +14,7 @@ export const TempleMapView: React.FC<TempleMapViewProps> = ({ temples, onTabChan
   const listTemples = temples.filter(t => t.id !== 'iskcon');
 
   return (
-    <div className="min-h-screen bg-[#131313] text-[#e5e2e1] app-header-page pb-32 max-w-lg mx-auto relative overflow-hidden">
+    <div className="min-h-screen bg-[#131313] text-[#e5e2e1] app-header-page pb-32 tablet-page max-w-lg mx-auto relative overflow-hidden">
       <Header
         title="TEMPLES NEARBY"
         subtitle="Bangalore, India"
@@ -48,7 +48,7 @@ export const TempleMapView: React.FC<TempleMapViewProps> = ({ temples, onTabChan
               temple_hindu
             </span>
           </div>
-          <span className="mt-1 text-[9px] font-label-sm text-[#f2c377] bg-black/70 px-1.5 py-0.5 rounded border border-[#f2c377]/30 backdrop-blur-sm">
+          <span className="mt-1 text-[length:var(--font-meta)] font-label-sm text-[#f2c377] bg-black/70 px-1.5 py-0.5 rounded border border-[#f2c377]/30 backdrop-blur-sm">
             Someshwara
           </span>
         </div>
@@ -62,7 +62,7 @@ export const TempleMapView: React.FC<TempleMapViewProps> = ({ temples, onTabChan
               temple_hindu
             </span>
           </div>
-          <span className="mt-1 text-[10px] font-label-sm text-[#f2c377] bg-black/80 px-2 py-0.5 rounded border border-[#f2c377]/40 backdrop-blur-sm font-bold">
+          <span className="mt-1 text-[length:var(--font-meta)] font-label-sm text-[#f2c377] bg-black/80 px-2 py-0.5 rounded border border-[#f2c377]/40 backdrop-blur-sm font-bold">
             ISKCON
           </span>
         </div>

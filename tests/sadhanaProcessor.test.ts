@@ -8,7 +8,7 @@ import type { CompletionCommit, CustomerTransaction, HistoricalState, SadhanaRep
 import type { ActivitySubmissionRequest, ConfirmedCompletion } from '../src/services/sadhana/integration/contracts';
 import { parseCompletion, parseProgress } from '../src/services/sadhana/integration/validators';
 
-const customer = { uid: 'firebase-a', firebaseProjectId: 'test-project' };
+const customer = { uid: '8a1b7c3d-2e4f-4a6b-8c0d-1e2f3a4b5c6d', authProvider: 'supabase' as const };
 const request = (): ActivitySubmissionRequest => ({ version: 1, actor: { provider: 'firebase', uid: customer.uid },
   idempotencyKey: randomUUID(), practiceId: 'practice', sourceSessionId: 'source', category: 'japa', sourceKind: 'chant_session',
   clientCompletedAt: '2000-01-01T00:00:00Z', userTimezone: 'UTC', evidence: { repetitions: 0, targetRepetitions: 108, observedActiveSeconds: 0 } });

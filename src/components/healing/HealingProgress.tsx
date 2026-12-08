@@ -97,7 +97,7 @@ export const HealingProgress: React.FC<Props> = ({
                       style={{ width: 6, height: 6 }}
                     />
                   ) : (
-                    <span className="text-[8px] font-bold" style={{ color: 'rgba(233,180,76,0.5)' }}>{step.id}</span>
+                    <span className="text-[length:var(--font-meta)] font-bold" style={{ color: 'rgba(233,180,76,0.5)' }}>{step.id}</span>
                   )}
                 </motion.div>
               );

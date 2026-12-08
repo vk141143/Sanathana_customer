@@ -1,21 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import React from 'react';
-import { act } from 'react-dom/test-utils';
+import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import {
   HOME_HERO_FRAME_DURATION_MS,
   HOME_HERO_FRAME_SOURCES,
+  HOME_HERO_PRELOAD_WINDOW,
+  HomeHeroFrameLoader,
   HomeHeroSequence,
 } from '../src/components/HomeHeroSequence';
 
 class FakeImage {
   static instances: FakeImage[] = [];
-  static failFrame20 = false;
+  static failingSources = new Set<string>();
+  static activeDecodes = 0;
+  static maxActiveDecodes = 0;
   complete = false;
   naturalWidth = 720;
+  decoding = '';
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
   private source = '';
+  private pending = false;
   private resolveDecode: (() => void) | null = null;
 
   constructor() {
@@ -31,12 +38,16 @@ class FakeImage {
   }
 
   decode(): Promise<void> {
-    if (this.source.includes('frame_0020') && FakeImage.failFrame20) {
+    if (FakeImage.failingSources.has(this.source)) {
       return Promise.reject(new Error('Frame failed to load.'));
     }
 
-    return new Promise(resolve => {
+    this.pending = true;
+    FakeImage.activeDecodes += 1;
+    FakeImage.maxActiveDecodes = Math.max(FakeImage.maxActiveDecodes, FakeImage.activeDecodes);
+    return new Promise<void>(resolve => {
       this.resolveDecode = () => {
+        this.finishPending();
         this.complete = true;
         resolve();
       };
@@ -45,6 +56,18 @@ class FakeImage {
 
   finishDecode(): void {
     this.resolveDecode?.();
+  }
+
+  removeAttribute(name: string): void {
+    if (name !== 'src') return;
+    this.source = '';
+    this.finishPending();
+  }
+
+  private finishPending(): void {
+    if (!this.pending) return;
+    this.pending = false;
+    FakeImage.activeDecodes -= 1;
   }
 }
 
@@ -81,7 +104,9 @@ function createBrowser(reducedMotion = false) {
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   FakeImage.instances = [];
-  FakeImage.failFrame20 = false;
+  FakeImage.failingSources = new Set();
+  FakeImage.activeDecodes = 0;
+  FakeImage.maxActiveDecodes = 0;
 
   return {
     dom,
@@ -109,75 +134,49 @@ function flushFrame(animationFrames: Map<number, FrameRequestCallback>, timestam
   callback(timestamp);
 }
 
-test('waits for all decoded images, shows one frame at a time, and retains frame 0040', async () => {
+function frameImage(source: string): FakeImage {
+  const image = FakeImage.instances.find(candidate => candidate.src === source);
+  assert.ok(image, `expected a preload request for ${source}`);
+  return image;
+}
+
+test('preloads progressively with a bounded window, plays frames, and releases references', async () => {
   const browser = createBrowser();
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  const heroUrl = 'https://example.test/hero.webp';
   let completionCount = 0;
   try {
     await act(async () => {
-      root.render(
-        <React.StrictMode>
-          <HomeHeroSequence
-            finalImageUrl={heroUrl}
-            onComplete={() => { completionCount += 1; }}
-          />
-        </React.StrictMode>,
+      root.render(<HomeHeroSequence finalImageUrl="" onComplete={() => { completionCount += 1; }} />);
+      await settlePreload();
+    });
+
+    assert.equal(FakeImage.instances.length, HOME_HERO_PRELOAD_WINDOW);
+    assert.equal(FakeImage.maxActiveDecodes, HOME_HERO_PRELOAD_WINDOW);
+    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
+    assert.equal(browser.animationFrames.size, 1, 'playback is scheduled without waiting for all frames');
+    assert.equal(completionCount, 0);
+
+    for (let index = 0; index < HOME_HERO_FRAME_SOURCES.length; index += 1) {
+      const image = frameImage(HOME_HERO_FRAME_SOURCES[index]);
+      await act(async () => {
+        image.finishDecode();
+        await settlePreload();
+      });
+      act(() => flushFrame(browser.animationFrames, (index + 1) * (HOME_HERO_FRAME_DURATION_MS + 10)));
+      assert.equal(FakeImage.maxActiveDecodes <= HOME_HERO_PRELOAD_WINDOW, true);
+      assert.equal(
+        container.querySelector('img')?.getAttribute('src'),
+        HOME_HERO_FRAME_SOURCES[index],
+        `frame ${index} should be displayed after it decodes`,
       );
-      await settlePreload();
-    });
-
-    assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length);
-    assert.deepEqual(FakeImage.instances.map(image => image.src), HOME_HERO_FRAME_SOURCES);
-    assert.equal(container.querySelectorAll('img').length, 1);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
-    assert.equal(browser.animationFrames.size, 0, 'animation waits for decoded frames');
-    assert.equal(completionCount, 0, 'completion waits for the full frame sequence');
-
-    await act(async () => {
-      FakeImage.instances.slice(0, -1).forEach(image => image.finishDecode());
-      await settlePreload();
-    });
-    assert.equal(browser.animationFrames.size, 0, 'animation waits for the last bundled frame, not the remote banner');
-
-    await act(async () => {
-      FakeImage.instances.at(-1)?.finishDecode();
-      await settlePreload();
-    });
-    assert.equal(browser.animationFrames.size, 1);
-
-    act(() => flushFrame(browser.animationFrames, 0));
-    assert.equal(container.querySelectorAll('img').length, 1);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
-
-    act(() => flushFrame(browser.animationFrames, HOME_HERO_FRAME_DURATION_MS));
-    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[1]);
-
-    for (let frame = 2; frame < HOME_HERO_FRAME_SOURCES.length; frame += 1) {
-      act(() => flushFrame(browser.animationFrames, frame * HOME_HERO_FRAME_DURATION_MS + 1));
-      assert.equal(container.querySelectorAll('img').length, 1);
     }
-    assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
-    assert.equal(completionCount, 0, 'the reveal waits until playback reaches completion');
 
-    act(() => flushFrame(browser.animationFrames, HOME_HERO_FRAME_SOURCES.length * HOME_HERO_FRAME_DURATION_MS + 1));
-    assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
+    assert.equal(completionCount, 1);
     assert.equal(browser.animationFrames.size, 0);
-    assert.equal(completionCount, 1, 'completion is signaled once after the final frame is retained');
-
-    await act(async () => {
-      root.render(
-        <React.StrictMode>
-          <HomeHeroSequence finalImageUrl={heroUrl} />
-        </React.StrictMode>,
-      );
-      window.dispatchEvent(new browser.dom.window.Event('scroll'));
-    });
-    assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
     assert.equal(FakeImage.instances.length, HOME_HERO_FRAME_SOURCES.length);
-    assert.equal(completionCount, 1, 're-rendering does not signal completion again');
+    assert.ok(FakeImage.instances.every(image => image.src === ''), 'completed playback releases preloaded image sources');
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -185,33 +184,70 @@ test('waits for all decoded images, shows one frame at a time, and retains frame
   }
 });
 
-test('reduced motion decodes and displays frame 0040 without animating', async () => {
-  const browser = createBrowser(true);
-  const heroUrl = 'https://example.test/hero.webp';
+test('a failed frame is skipped without stopping playback or Home completion', async () => {
+  const browser = createBrowser();
+  const failedIndex = 9;
+  const failedSource = HOME_HERO_FRAME_SOURCES[failedIndex];
+  FakeImage.failingSources.add(failedSource);
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   let completionCount = 0;
   try {
     await act(async () => {
-      root.render(
-        <HomeHeroSequence
-          finalImageUrl={heroUrl}
-          onComplete={() => { completionCount += 1; }}
-        />,
-      );
+      root.render(<HomeHeroSequence finalImageUrl="" onComplete={() => { completionCount += 1; }} />);
+      await settlePreload();
+    });
+
+    for (let index = 0; index < HOME_HERO_FRAME_SOURCES.length; index += 1) {
+      if (index === failedIndex) {
+        await act(async () => { await settlePreload(); });
+        act(() => flushFrame(browser.animationFrames, (index + 1) * (HOME_HERO_FRAME_DURATION_MS + 10)));
+        assert.notEqual(container.querySelector('img')?.getAttribute('src'), failedSource);
+        continue;
+      }
+
+      const image = frameImage(HOME_HERO_FRAME_SOURCES[index]);
+      await act(async () => {
+        image.finishDecode();
+        await settlePreload();
+      });
+      act(() => flushFrame(browser.animationFrames, (index + 1) * (HOME_HERO_FRAME_DURATION_MS + 10)));
+      assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[index]);
+    }
+
+    assert.equal(completionCount, 1);
+    assert.equal(browser.animationFrames.size, 0);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    browser.restore();
+  }
+});
+
+test('reduced motion loads only the final frame and does not animate', async () => {
+  const browser = createBrowser(true);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  let completionCount = 0;
+  try {
+    await act(async () => {
+      root.render(<HomeHeroSequence finalImageUrl="" onComplete={() => { completionCount += 1; }} />);
       await settlePreload();
     });
     assert.equal(FakeImage.instances.length, 1);
+    assert.equal(FakeImage.instances[0].src, HOME_HERO_FRAME_SOURCES.at(-1));
     assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES[0]);
 
     await act(async () => {
-      FakeImage.instances.forEach(image => image.finishDecode());
+      FakeImage.instances[0].finishDecode();
       await settlePreload();
     });
-    assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
+    act(() => flushFrame(browser.animationFrames, 0));
+    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES.at(-1));
     assert.equal(browser.animationFrames.size, 0);
-    assert.equal(completionCount, 1, 'reduced-motion completion is signaled after the final image is ready');
+    assert.equal(completionCount, 1);
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -219,34 +255,37 @@ test('reduced motion decodes and displays frame 0040 without animating', async (
   }
 });
 
-test('falls back to the existing hero if any frame fails to decode', async () => {
+test('unmounting cancels outstanding frame requests and releases image references', async () => {
   const browser = createBrowser();
-  FakeImage.failFrame20 = true;
-  const heroUrl = 'https://example.test/hero.webp';
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  let completionCount = 0;
+  await act(async () => {
+    root.render(<HomeHeroSequence finalImageUrl="" />);
+    await settlePreload();
+  });
+  assert.equal(FakeImage.instances.length, HOME_HERO_PRELOAD_WINDOW);
+
+  await act(async () => root.unmount());
+  assert.ok(FakeImage.instances.every(image => image.src === ''));
+  assert.equal(browser.animationFrames.size, 0);
+  container.remove();
+  browser.restore();
+});
+
+test('does not load or replay frames when the authenticated session completed playback', async () => {
+  const browser = createBrowser();
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
   try {
     await act(async () => {
-      root.render(
-        <HomeHeroSequence
-          finalImageUrl={heroUrl}
-          onComplete={() => { completionCount += 1; }}
-        />,
-      );
+      root.render(<HomeHeroSequence finalImageUrl="" playAnimation={false} />);
       await settlePreload();
     });
-
-    FakeImage.instances
-      .filter(image => !image.src.includes('frame_0020'))
-      .forEach(image => image.finishDecode());
-    await act(async () => { await settlePreload(); });
-
-    assert.equal(container.querySelectorAll('img').length, 1);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), heroUrl);
+    assert.equal(FakeImage.instances.length, 0);
+    assert.equal(container.querySelector('img')?.getAttribute('src'), HOME_HERO_FRAME_SOURCES.at(-1));
     assert.equal(browser.animationFrames.size, 0);
-    assert.equal(completionCount, 1, 'fallback completes the Home UI reveal without looping');
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -254,25 +293,27 @@ test('falls back to the existing hero if any frame fails to decode', async () =>
   }
 });
 
-test('does not replay the frames when the authenticated session already completed playback', async () => {
+test('the frame loader never exceeds its window and releases images outside it', async () => {
   const browser = createBrowser();
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  const heroUrl = 'https://example.test/hero.webp';
+  const loader = new HomeHeroFrameLoader(HOME_HERO_FRAME_SOURCES);
   try {
-    await act(async () => {
-      root.render(<HomeHeroSequence finalImageUrl={heroUrl} playAnimation={false} />);
-      await settlePreload();
-    });
+    loader.preloadWindow(0);
+    assert.equal(FakeImage.instances.length, HOME_HERO_PRELOAD_WINDOW);
 
-    assert.equal(FakeImage.instances.length, 0, 'returning to Home does not preload or replay frames');
-    assert.equal(container.querySelectorAll('img').length, 1);
-    assert.equal(container.querySelector('img')?.getAttribute('src'), '/home/frame_0040.jpg');
-    assert.equal(browser.animationFrames.size, 0);
+    FakeImage.instances[0].finishDecode();
+    await settlePreload();
+    loader.preloadWindow(1);
+
+    assert.equal(FakeImage.instances.length, HOME_HERO_PRELOAD_WINDOW + 1);
+    assert.equal(FakeImage.instances[0].src, '');
+    assert.equal(FakeImage.maxActiveDecodes <= HOME_HERO_PRELOAD_WINDOW, true);
+    assert.equal(loader.getStatus(1), 'loading');
+
+    loader.releaseAll();
+    assert.ok(FakeImage.instances.every(image => image.src === ''));
+    assert.equal(loader.getStatus(1), 'missing');
   } finally {
-    await act(async () => root.unmount());
-    container.remove();
+    loader.releaseAll();
     browser.restore();
   }
 });

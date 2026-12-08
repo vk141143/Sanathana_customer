@@ -1,12 +1,17 @@
 import { registerAudioFocus } from '../../lib/audioFocus';
+import { useAndroidBackHandler } from '../../lib/androidBack';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { IntroAnimationController } from '../../lib/IntroAnimationController';
 import { CHECKPOINTS, INTRO_SYNCED_FRAME_MS, checkpointsFor, type Checkpoint, type JourneyMode } from '../../lib/introSequence';
 import { clearJourney, newJourney, normalizeMobile, readJourney, saveJourney, type JourneyState } from '../../lib/authJourneyState';
-import { completeRegistration, getSessionUser, login, requestRegisterOtp, verifyRegisterOtp } from '../../lib/auth';
+import {
+  cancelForgotPassword, completeRegistration, getSessionUser, login,
+  requestForgotOtp, requestRegisterOtp, resetPassword, verifyForgotOtp, verifyRegisterOtp,
+} from '../../lib/auth';
 import { clearRegistrationDraft } from '../../lib/registrationDraft';
 import { supabase } from '../../lib/supabase';
+import { keepScreenAwake } from '../../lib/screenWakeLock';
 import { EMAIL_OTP_LENGTH } from '../../lib/authSettings';
 import type { RegistrationProfile } from '../../lib/registrationCompletion';
 import type { UserProfile } from '../../types';
@@ -39,6 +44,13 @@ const PROMPTS: Record<Checkpoint, string> = {
   mobile: 'Enter your mobile number.', password: 'Create your password.', final: 'Start your journey.',
 };
 
+const maskEmail = (email: string): string => {
+  const [localPart, domain] = email.split('@');
+  return localPart && domain ? `${localPart[0]}***@${domain}` : 'your email address';
+};
+
+type RecoveryStep = 'none' | 'otp' | 'reset';
+
 interface CheckpointSnapshot {
   phase: Checkpoint;
   position: number;
@@ -48,8 +60,9 @@ interface CheckpointSnapshot {
   secret: string;
 }
 
-export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLogin }: {
+export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLogin, onBackToSplash }: {
   mode: JourneyMode; onEnter: (profile: Partial<UserProfile>) => void; onSwitchToLogin?: () => void;
+  onBackToSplash?: () => void;
 }) {
   const [state, setState] = useState<JourneyState>(() => readJourney() ?? newJourney(initialMode));
   const current = useRef(state);
@@ -72,6 +85,14 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
   const [revealed, setRevealed] = useState(false);
   const [restartConfirm, setRestartConfirm] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [recoveryStep, setRecoveryStep] = useState<RecoveryStep>('none');
+  const [recoveryOtp, setRecoveryOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
+  const [recoveryRequestedAt, setRecoveryRequestedAt] = useState(0);
+  const [recoverySuccess, setRecoverySuccess] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
   // Audio
@@ -102,8 +123,11 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
     a.volume = 0.55;
     a.preload = 'auto';
     audio.current = a;
+    const handleAudioError = () => setPlaybackBlocked(true);
+    a.addEventListener('error', handleAudioError);
     return () => {
       alive.current = false;
+      a.removeEventListener('error', handleAudioError);
       a.pause();
       a.src = '';
       audio.current = null;
@@ -293,10 +317,16 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
   }, [ready, run, commit, persist]);
 
   useEffect(() => {
-    if (state.phase !== 'otp') return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [state.phase]);
+    if (state.phase !== 'otp' && recoveryStep !== 'otp' &&
+      !(state.phase === 'password' && state.mode === 'login' && recoveryRequestedAt > 0)) return;
+    const refresh = () => setNow(Date.now());
+    const timer = window.setInterval(refresh, 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [state.phase, state.mode, recoveryStep, recoveryRequestedAt]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -319,6 +349,9 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
     checkpointHistory.current = [];
     commit(newJourney(initialMode));
     setSecret(''); setError(''); setRevealed(false); setShowPassword(false); setRestartConfirm(false);
+    setRecoveryStep('none'); setRecoveryOtp(''); setNewPassword(''); setConfirmNewPassword('');
+    setShowNewPassword(false); setShowConfirmNewPassword(false);
+    setRecoverySuccess('');
     confirmingRestart.current = false;
     profile.current = null;
     clearRegistrationDraft();
@@ -346,10 +379,22 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
 
   const goBack = () => {
     if (busy.current) return;
-    const snap = checkpointHistory.current.pop();
+    const saved = current.current;
+    const snap = checkpointHistory.current.pop() ?? (() => {
+      const previousPhase = checkpointsFor(saved.mode)
+        .filter(key => saved.completed.includes(key))
+        .at(-1);
+      return previousPhase ? {
+        phase: previousPhase,
+        position: CHECKPOINTS[previousPhase],
+        email: saved.email,
+        fullName: saved.fullName,
+        mobile: saved.mobile,
+        secret: '',
+      } : undefined;
+    })();
     if (!snap) return;
     audioPause();
-    const saved = current.current;
     // Restore state to the previous checkpoint without replaying animation
     const restored: JourneyState = {
       ...saved,
@@ -372,13 +417,153 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
   const changeField = (key: 'email' | 'fullName' | 'mobile', value: string) => {
     commit({ ...current.current, [key]: value });
   };
+  const sendRecoveryCode = async (resend = false) => {
+    const saved = current.current;
+    if (busy.current || saved.phase !== 'password' || saved.mode !== 'login' ||
+      (resend && recoveryStep !== 'otp')) return;
+    if (Date.now() < recoveryRequestedAt + 60000) {
+      setError('Please wait before requesting another reset code.');
+      return;
+    }
+
+    busy.current = true;
+    setLoading(true);
+    setError('');
+    setRecoverySuccess('');
+    const sentAt = Date.now();
+    setRecoveryRequestedAt(sentAt);
+    setNow(sentAt);
+    setSecret('');
+    setShowPassword(false);
+    if (resend) setRecoveryOtp('');
+
+    try {
+      await withTimeout(requestForgotOtp(saved.email), 10000, 'password recovery request');
+      if (!alive.current) return;
+      setRecoveryStep('otp');
+      setRecoverySuccess(`If an account exists for ${maskEmail(saved.email)}, a reset code has been sent.`);
+    } catch (failure) {
+      if (alive.current) {
+        setError(failure instanceof TypeError || (failure instanceof Error && failure.message.includes('timed out'))
+          ? 'Could not send a reset code. Check your connection and try again.'
+          : failure instanceof Error ? failure.message : 'Could not send a reset code. Please try again.');
+      }
+    } finally {
+      busy.current = false;
+      if (alive.current) setLoading(false);
+    }
+  };
+  const cancelRecovery = async () => {
+    if (busy.current || recoveryStep === 'none') return;
+    busy.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      await cancelForgotPassword();
+      if (!alive.current) return;
+      setRecoveryStep('none');
+      setRecoveryOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setSecret('');
+      setShowPassword(false);
+      setShowNewPassword(false);
+      setShowConfirmNewPassword(false);
+      setRecoverySuccess('');
+    } catch (failure) {
+      if (alive.current) setError(failure instanceof Error ? failure.message : 'Could not close the recovery session.');
+    } finally {
+      busy.current = false;
+      if (alive.current) setLoading(false);
+    }
+  };
+  const backFromPasswordReset = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      await cancelForgotPassword();
+      if (!alive.current) return;
+      setRecoveryStep('otp');
+      setRecoveryOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowNewPassword(false);
+      setShowConfirmNewPassword(false);
+      setRecoveryRequestedAt(0);
+      setRecoverySuccess('Your reset session was closed. Request a new reset code to continue.');
+    } catch (failure) {
+      if (alive.current) setError(failure instanceof Error ? failure.message : 'Could not close the password reset session.');
+    } finally {
+      busy.current = false;
+      if (alive.current) setLoading(false);
+    }
+  };
+  useAndroidBackHandler(() => {
+    if (!ready || busy.current) return true;
+    if (restartConfirm) {
+      confirmingRestart.current = false;
+      setRestartConfirm(false);
+      if (current.current.phase === 'playing') controller.current?.play();
+      return true;
+    }
+    if (recoveryStep === 'reset') {
+      void backFromPasswordReset();
+      return true;
+    }
+    if (recoveryStep === 'otp') {
+      void cancelRecovery();
+      return true;
+    }
+    if (checkpointHistory.current.length > 0 || current.current.completed.length > 0) {
+      if (current.current.phase === 'playing') controller.current?.pause();
+      goBack();
+      return true;
+    }
+    if (current.current.phase === 'email') onBackToSplash?.();
+    return true;
+  }, true, 1000);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy.current || !ready) return;
     busy.current = true; setLoading(true); setError('');
     const saved = current.current;
     try {
-      if (saved.phase === 'email') {
+      if (saved.phase === 'password' && saved.mode === 'login' && recoveryStep === 'otp') {
+        if (!new RegExp(`^\\d{${EMAIL_OTP_LENGTH}}$`).test(recoveryOtp.trim())) {
+          throw new Error(`Enter the ${EMAIL_OTP_LENGTH}-digit reset code.`);
+        }
+        try {
+          await withTimeout(verifyForgotOtp(saved.email, recoveryOtp.trim()), 10000, 'recovery OTP verification');
+        } catch (failure) {
+          if (failure instanceof TypeError || (failure instanceof Error && failure.message.includes('timed out')))
+            throw new Error('Could not verify the reset code. Check your connection and retry.');
+          throw failure;
+        }
+        if (alive.current) {
+          setRecoveryStep('reset');
+          setRecoveryOtp('');
+          setRecoverySuccess('');
+        }
+      } else if (saved.phase === 'password' && saved.mode === 'login' && recoveryStep === 'reset') {
+        if (newPassword.length < 8) throw new Error('Password must be at least 8 characters.');
+        if (newPassword !== confirmNewPassword) throw new Error('Passwords do not match.');
+        const result = await withTimeout(resetPassword(saved.email, newPassword), 15000, 'password reset');
+        if (!alive.current) return;
+        setRecoveryStep('none');
+        setRecoveryOtp('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setSecret('');
+        setShowPassword(false);
+        setShowNewPassword(false);
+        setShowConfirmNewPassword(false);
+        setRecoverySuccess('Your password has been reset successfully.');
+        if (!result.sessionCleared) {
+          setError('Your password was reset, but the recovery session could not be closed. Please sign out before continuing.');
+        }
+      } else if (saved.phase === 'email') {
         const email = saved.email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
         if (saved.mode === 'register') {
@@ -454,6 +639,9 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
     checkpointHistory.current = [];
     commit(newJourney(nextMode));
     setSecret(''); setError(''); setRevealed(false); setShowPassword(false); setRestartConfirm(false);
+    setRecoveryStep('none'); setRecoveryOtp(''); setNewPassword(''); setConfirmNewPassword('');
+    setShowNewPassword(false); setShowConfirmNewPassword(false);
+    setRecoverySuccess('');
     confirmingRestart.current = false;
     profile.current = null;
     clearRegistrationDraft();
@@ -466,12 +654,19 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
     } else restart();
   };
   const phase = state.phase;
-  const prompt = phase === 'playing' ? '' : phase === 'password' && state.mode === 'login' ? 'Enter your password.' : PROMPTS[phase];
+  const prompt = phase === 'playing' ? '' : phase === 'password' && state.mode === 'login'
+    ? recoveryStep === 'otp' ? 'Verify your email.' : recoveryStep === 'reset' ? 'Create a new password.' : 'Enter your password.'
+    : PROMPTS[phase];
   const seconds = Math.max(0, Math.ceil((state.requestedAt + 60000 - now) / 1000));
+  const recoverySeconds = Math.max(0, Math.ceil((recoveryRequestedAt + 60000 - now) / 1000));
   const fieldValue = phase === 'email' ? state.email : phase === 'name' ? state.fullName : phase === 'mobile' ? state.mobile : secret;
-  const label = phase === 'email' ? 'Email address' : phase === 'otp' ? 'Verification code' : phase === 'name' ? 'Your name' : phase === 'mobile' ? 'Mobile number' : 'Password';
-  const button = phase === 'final' ? 'Enter Harived' : phase === 'email' && state.mode === 'register' || phase === 'otp' ? 'Verify' : phase === 'password' ? 'OK' : 'Next';
-  const canGoBack = checkpointHistory.current.length > 0;
+  const label = recoveryStep === 'otp' ? 'Reset code' : phase === 'email' ? 'Email address' : phase === 'otp' ? 'Verification code' : phase === 'name' ? 'Your name' : phase === 'mobile' ? 'Mobile number' : 'Password';
+  const button = recoveryStep === 'otp' ? 'Verify code' : recoveryStep === 'reset' ? 'Reset password' : phase === 'final' ? 'Enter Harived' : phase === 'email' && state.mode === 'register' || phase === 'otp' ? 'Verify' : phase === 'password' ? 'OK' : 'Next';
+  const canGoBack = checkpointHistory.current.length > 0 || state.completed.length > 0;
+  useEffect(() => {
+    if (phase !== 'playing' || playbackBlocked || restartConfirm) return;
+    return keepScreenAwake();
+  }, [phase, playbackBlocked, restartConfirm]);
 
   return <section className="auth-journey" aria-label={`${state.mode === 'register' ? 'Registration' : 'Login'} journey`} data-checkpoint={phase}>
     <div className="journey-frames" ref={host} aria-hidden="true" />
@@ -500,7 +695,13 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
       }
     </div>}
     {ready && phase !== 'playing' && <div key={phase} className={`journey-question journey-question-${phase}`}>
-      {canGoBack && (
+      {recoveryStep !== 'none' ? (
+      <button type="button" className="journey-back"
+        onClick={recoveryStep === 'reset' ? () => { void backFromPasswordReset(); } : cancelRecovery}
+        disabled={loading}>
+        {recoveryStep === 'reset' ? '← Back to Reset Code' : '← Back to Password'}
+        </button>
+      ) : canGoBack && (
         <button type="button" className="journey-back" aria-label="Go back" onClick={goBack} disabled={loading}>
           ← Back
         </button>
@@ -513,34 +714,64 @@ export function AuthenticationJourney({ mode: initialMode, onEnter, onSwitchToLo
       </div>
       <form onSubmit={submit} className={`journey-controls ${revealed ? 'is-revealed' : ''}`} aria-hidden={!revealed}>
         <fieldset disabled={!revealed || loading || restartConfirm}>
-          {phase !== 'final' && <>
+          {phase === 'password' && state.mode === 'login' && recoveryStep === 'reset' ? <>
+            <label htmlFor="journey-new-password" className="sr-only">New password</label>
+            <div className="journey-field">
+              <input id="journey-new-password" aria-label="New password" type={showNewPassword ? 'text' : 'password'}
+                autoComplete="new-password" value={newPassword} required
+                onChange={event => setNewPassword(event.target.value)} placeholder="New password (min 8 characters)" />
+              <button type="button" aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                onClick={() => setShowNewPassword(value => !value)}>{showNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+            </div>
+            <label htmlFor="journey-confirm-new-password" className="sr-only">Confirm new password</label>
+            <div className="journey-field">
+              <input id="journey-confirm-new-password" aria-label="Confirm new password"
+                type={showConfirmNewPassword ? 'text' : 'password'} autoComplete="new-password"
+                value={confirmNewPassword} required onChange={event => setConfirmNewPassword(event.target.value)}
+                placeholder="Confirm new password" />
+              <button type="button" aria-label={showConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'}
+                onClick={() => setShowConfirmNewPassword(value => !value)}>{showConfirmNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+            </div>
+          </> : phase !== 'final' && <>
             <label htmlFor="journey-answer" className="sr-only">{label}</label>
             <div className="journey-field">
-              <input ref={input} id="journey-answer" aria-label={label} value={fieldValue} required
+              <input ref={input} id="journey-answer" aria-label={label}
+                value={recoveryStep === 'otp' ? recoveryOtp : fieldValue} required
                 type={phase === 'password' && !showPassword ? 'password' : phase === 'email' ? 'email' : phase === 'mobile' ? 'tel' : 'text'}
-                inputMode={phase === 'otp' || phase === 'mobile' ? 'numeric' : phase === 'email' ? 'email' : 'text'}
-                autoComplete={phase === 'otp' ? 'one-time-code' : phase === 'password' ? state.mode === 'register' ? 'new-password' : 'current-password' : phase === 'email' ? 'email' : phase === 'name' ? 'name' : 'tel'}
-                maxLength={phase === 'otp' ? EMAIL_OTP_LENGTH : phase === 'name' ? 100 : phase === 'mobile' ? 18 : 254}
-                placeholder={phase === 'mobile' ? '+91 mobile number' : label}
+                inputMode={phase === 'otp' || phase === 'mobile' || recoveryStep === 'otp' ? 'numeric' : phase === 'email' ? 'email' : 'text'}
+                autoComplete={phase === 'otp' || recoveryStep === 'otp' ? 'one-time-code' : phase === 'password' ? state.mode === 'register' ? 'new-password' : 'current-password' : phase === 'email' ? 'email' : phase === 'name' ? 'name' : 'tel'}
+                maxLength={phase === 'otp' || recoveryStep === 'otp' ? EMAIL_OTP_LENGTH : phase === 'name' ? 100 : phase === 'mobile' ? 18 : 254}
+                placeholder={recoveryStep === 'otp' ? `${EMAIL_OTP_LENGTH}-digit reset code` : phase === 'mobile' ? '+91 mobile number' : label}
                 onChange={event => {
                   const value = event.target.value;
-                  if (phase === 'email') changeField('email', value);
+                  if (recoveryStep === 'otp') setRecoveryOtp(value.replace(/\D/g, ''));
+                  else if (phase === 'email') changeField('email', value);
                   else if (phase === 'name') changeField('fullName', value);
                   else if (phase === 'mobile') changeField('mobile', value);
                   else setSecret(phase === 'otp' ? value.replace(/\D/g, '') : value);
                 }} />
-              {phase === 'password' && <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>}
+              {phase === 'password' && recoveryStep === 'none' && <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>}
             </div>
             {phase === 'otp' && <p className="journey-hint">Code sent to {state.email}</p>}
             {phase === 'password' && state.mode === 'register' && <p className="journey-hint">At least 8 characters</p>}
+            {phase === 'password' && state.mode === 'login' && recoveryStep === 'otp' &&
+              <p className="journey-hint">If an account exists for {maskEmail(state.email)}, a reset code has been sent.</p>}
+            {phase === 'password' && state.mode === 'login' && recoveryStep === 'none' && <>
+              <button type="button" className="journey-switch-login" onClick={() => { void sendRecoveryCode(); }}
+                disabled={loading || recoverySeconds > 0}>Forgot Password?</button>
+              {recoverySeconds > 0 && <p className="journey-hint">Try again in {recoverySeconds}s</p>}
+            </>}
           </>}
           <button type="submit" className="journey-continue">{loading ? 'Please wait…' : button}</button>
           {phase === 'otp' && <button type="button" className="journey-resend" onClick={resend} disabled={seconds > 0 || loading}>{seconds > 0 ? `Resend in ${seconds}s` : 'Resend code'}</button>}
+          {recoveryStep === 'otp' && <button type="button" className="journey-resend" onClick={() => { void sendRecoveryCode(true); }}
+            disabled={recoverySeconds > 0 || loading}>{recoverySeconds > 0 ? `Resend reset code in ${recoverySeconds}s` : 'Resend reset code'}</button>}
           {phase === 'email' && state.mode === 'register' && onSwitchToLogin && (
             <button type="button" className="journey-switch-login" onClick={onSwitchToLogin}>Already have an account? Login</button>
           )}
         </fieldset>
       </form>
+      {recoverySuccess && <p className="journey-hint" role="status">{recoverySuccess}</p>}
       {error && <p className="journey-error" role="alert"><TextWizard text={error} /></p>}
     </div>}
     {restartConfirm && <div className="journey-confirm-backdrop"><div role="alertdialog" aria-modal="true" aria-labelledby="restart-title" className="journey-confirm">

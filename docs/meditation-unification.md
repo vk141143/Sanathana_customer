@@ -1,5 +1,15 @@
 # Meditation unification inspection (before implementation)
 
+## Current customer-side status
+
+This section reflects the current Customer checkout and supersedes older runtime descriptions below where they refer to a live `/api/meditation` session API.
+
+- The Customer Meditation screens read published `sadhana_practices`. They do not currently create or restore meditation sessions; the timer is local to the screen, and `practiceSessionStore` rejects meditation.
+- The sibling Admin migration `021_meditation_library.sql` defines active `meditation_categories` with `name`, `slug`, `description`, `icon_url`, `cover_image_url`, and `display_order`, plus public SELECT grants/RLS for active rows. It adds `sadhana_practices.meditation_category_id` as a nullable UUID without a foreign key. The Customer displays a category only when its ID matches an active category row and a published practice's value; it does not infer a relationship from category names.
+- That migration defines `user_meditation_sessions` with `active`/`paused` statuses and `planned_duration_seconds`/`elapsed_duration_seconds`, but `practice_id` references the separate `meditation_practices` catalogue. It does not provide a `sadhana_practice_id` mapping. RLS denies `anon` and `authenticated` access; grants are service-role only.
+- No Customer meditation session router or Netlify/Edge customer function is present in this checkout. Consequently, private resume data cannot be safely read or changed from the Customer app. Continue Your Journey remains explicitly unavailable; no session records, migrations, or backend behavior were changed.
+- A read-only Supabase API schema request returned HTTP 401 in this environment, so the checked-in Admin migration is evidence of the intended schema/policies, not verification of the deployed project.
+
 ## Existing flows
 
 - Admin lives in sibling `../devotiona_admin-main/devotiona_admin-main`. `src/views/cms/SadhanaPracticesView.tsx` creates/edits all five categories through `sadhanaPracticeService` and the `sadhana-practices` Edge Function. Existing fields include metadata, behavior/targets, benefits, tags, activation/archive, three media slots and category-specific configuration.
@@ -61,3 +71,49 @@ No migrations, new tables, new API endpoints, data updates, R2 uploads/deletions
 The existing `meditation_session_action` RPC is absent from the supplied SQL, and migration 021's session columns differ from those used by the existing runtime. A deployed schema/RPC inspection and authenticated end-to-end session test are still required before claiming live completion, reload persistence or XP/streak updates work. This change deliberately preserves that API instead of inventing replacement progress tables or reward logic. In particular, server-side enforcement of each completion rule cannot be verified without that RPC definition.
 
 No live admin-account, R2 upload or native browser audio playback test was performed. Existing secure upload/authorization tests pass; no credentials or production records were used. The existing session API accepts 1–120 minutes, while admin duration validation permits longer practices; this pre-existing limit is unchanged.
+
+## Customer album-library correction — 2026-12-01
+
+This section supersedes earlier statements above that the customer album library is authored through Sadhana Practices. This correction touches the Customer App only; no Admin files, SQL, schemas, RLS, records, authentication settings, or devotional music implementation were changed.
+
+### Verified navigation and root cause
+
+`HomeView` renders `InnerFlameGateway`. Its `Open Meditation` circle calls `onAction('meditate')`, then `HomeView.handleLotusAction` calls `onTabChange('meditation')`. `App` dispatches that tab to `MeditationView` at `#meditation`. The meditation dashboard's `View All` and `Albums` buttons call `navigate('albums')`, which renders `MeditationAlbumLibrary`. Selecting an album renders its tracks; selecting a track uses the existing inline audio player and its direct audio URL.
+
+The incoming working tree already contained dedicated-table fetching and an album component. The dashboard still offered the old practice catalogue inside the Meditation Library section, making two different catalogues appear to be the same library. That practice entry is now removed from the album-library section. Sadhana categories/practice playback remain separately accessible. The old internal `library` screen is renamed `practices`; restored legacy `library` history entries resolve to `albums`. Browser and Android back now return from a track list to albums before leaving the library. Returning to albums refetches them; opening an album fetches fresh tracks. Forward history restores the selected album when available.
+
+### Data contract and cache isolation
+
+`src/lib/meditationLibrary.ts` lazily imports the initialized `supabase` singleton from `src/lib/supabase.ts`. Exact selections:
+
+- `meditation_albums`: `id,title,slug,description,category,cover_image_url,display_order,is_featured`
+- `meditation_tracks`: `id,album_id,title,description,track_type,language,audio_url,thumbnail_url,duration_seconds,display_order`
+- `meditation_bell_sounds`: `id,name,description,audio_url,duration_seconds,display_order,is_default`
+
+Every query applies `.eq('status', 'published').order('display_order', { ascending: true })`. Track queries additionally apply `.eq('album_id', albumId)`; the rendered result is defensively filtered to that album ID. Bells load globally in `MeditationView`, not per album. Default selection uses the selected ID, then `is_default`, then the first published bell, then null. The library exposes bell selection/retry and uses the current selection when audio ends.
+
+The album library does not read `albums`, `audio_tracks`, `meditation_practices`, `meditation_audio_assets`, the Sadhana catalogue, local/session storage, public-content cache, or fallback/mock content. No old table query needed removal from the incoming service: the disconnected path was the dashboard's practice-library entry. Music retains its `albums`/`audio_tracks` queries. Sadhana retains its `sadhana_practices`/`meditation_categories` services and existing session/progress behavior. Empty and error results never substitute practice content.
+
+Album category/featured metadata is displayed. Artwork uses track thumbnail then album cover. Language names and ISO codes normalize to the seven supported languages. The existing inline player retains pause/resume, seeking and duration; it ignores obsolete audio events after navigation and plays the selected bell at track end. No new persistence or XP behavior was added to the standalone player.
+
+### Configuration and live read-only verification
+
+Both `supabase.ts` and `customerSupabase.ts` use `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The latter is a separate storage-oriented client that obtains the existing singleton session token; the album library does not use it. Authentication configuration is unchanged.
+
+Local Vite development and production modes both resolve to `yzsfbxvygvxcbyipjzjo.supabase.co`, with a configured key. Read-only REST queries using the configured anonymous client credentials returned HTTP 200 for all three published-table queries: **0 albums, 1 track, 1 bell**. These are anonymous-visible rows, not an assertion about rows hidden by RLS. Thus the live album screen must currently show its genuine empty state. No API keys or tokens were logged.
+
+The Admin repository and hosted deployment settings were not accessed. Their project configuration, authenticated row visibility, and real-device audio playback remain manual checks. Publishing/visibility of the parent album must be checked by an authorized administrator before the live published-track flow can be verified. No database changes were attempted.
+
+For temporary development diagnostics, set `VITE_MEDITATION_DIAGNOSTICS=true` and restart Vite. Diagnostics are gated by `import.meta.env.DEV`: component, singleton client/project hostname, dedicated table, returned count, selected album ID, selected track count and database error code only. They are off by default and excluded from production execution.
+
+### Automated validation
+
+- Baseline `npm test`: **147 passed, 2 failed**. After integration coverage: **148 passed, 2 failed**.
+- Focused service, actual Home-circle/rendered navigation, and Sadhana meditation UI tests: **8 passed, 0 failed**. Database responses and audio/animation APIs are controlled fixtures; Home, circle, meditation screen, album component and query service execute their actual code. The production App tab-to-component mapping is additionally asserted from source.
+- Coverage includes published-only albums/tracks/bells; album isolation; thumbnail fallback; language filtering; default/first/no bells; selected-bell playback; pause/resume; genuine empty states; errors/retries; browser/Android/UI back; preserved Sadhana guidance/timer behavior.
+- Unchanged baseline failure `practiceSessions.test.ts`: importing `lib/auth` eagerly reaches `supabase.ts`, whose Vite-only `import.meta.env` is absent under Node.
+- Unchanged baseline failure `sadhanaNavigation.test.tsx`: its Firebase fixture lacks `getAuth` and `GoogleAuthProvider` exports when the auth module is bundled. The separate meditation practice UI regression test passes.
+- `npm run lint`: **22 errors**, identical diagnostics to the earlier check; no new errors. Existing errors concern React prop/types, missing `vitest`, and customer XP test types.
+- `npm run build`: frontend and server production bundles pass; existing chunk-size/mixed-import warnings remain.
+
+Files changed for this correction: `src/components/MeditationView.tsx`, `src/components/meditation/MeditationAlbumLibrary.tsx`, `src/lib/meditationLibrary.ts`, `src/lib/meditationDiagnostics.ts`, `tests/meditationNavigation.test.tsx`, `tests/meditationView.test.tsx`, `tests/meditationLibrary.test.ts`, `package.json`, and this document. Other pre-existing working-tree edits were preserved.

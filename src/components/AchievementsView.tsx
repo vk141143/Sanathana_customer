@@ -51,12 +51,12 @@ function StreakCard({ result, label, Icon }: {
             <strong style={{ fontSize: 26, color: '#F2D18D', fontFamily: "'EB Garamond', Georgia, serif" }}>
               {result.current}
             </strong>
-            <span style={{ fontSize: 10, color: '#B5A98A' }}>day streak</span>
+            <span style={{ fontSize: 'var(--font-meta)', color: '#B5A98A' }}>day streak</span>
           </div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <span style={{ fontSize: 9, color: '#A6834D', display: 'block' }}>LONGEST</span>
-          <strong style={{ fontSize: 15, color: '#D4A85F' }}>{result.longest}</strong>
+          <span style={{ fontSize: 'var(--font-meta)', color: '#A6834D', display: 'block' }}>LONGEST</span>
+          <strong style={{ fontSize: 'var(--font-body)', color: '#D4A85F' }}>{result.longest}</strong>
         </div>
       </div>
       {/* Progress to next milestone */}
@@ -67,7 +67,7 @@ function StreakCard({ result, label, Icon }: {
           style={{ width: '100%', height: 3 }}
         />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#A6834D' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-meta)', color: '#A6834D' }}>
         <span>{result.totalActiveDays} active days</span>
         <span>
           {result.nextMilestone
@@ -94,8 +94,8 @@ function NewAchievementBanner({ code, title, description, icon, onDismiss }: {
     }}>
       <span style={{ fontSize: 22, flexShrink: 0 }}>✦</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <strong style={{ fontSize: 13, display: 'block' }}>{title}</strong>
-        <span style={{ fontSize: 10, color: '#C4A96A' }}>{description}</span>
+        <strong style={{ fontSize: 'var(--font-secondary)', display: 'block' }}>{title}</strong>
+        <span style={{ fontSize: 'var(--font-meta)', color: '#C4A96A' }}>{description}</span>
       </div>
       <button
         onClick={() => onDismiss(code)}
@@ -183,7 +183,7 @@ export const AchievementsView: React.FC<{
                       : <LockKeyhole size={24} />}
                     <h3>{m.title}</h3>
                     <p>{m.description}</p>
-                    <span style={{ fontSize: 10, letterSpacing: '0.08em', marginTop: 4, color: unlocked ? '#8fba5a' : '#6b5a3e' }}>
+                    <span style={{ fontSize: 'var(--font-meta)', letterSpacing: '0.08em', marginTop: 4, color: unlocked ? '#8fba5a' : '#6b5a3e' }}>
                       {unlocked
                         ? `✦ ACHIEVED${persisted ? ` · ${new Date(persisted.achieved_at).toLocaleDateString()}` : ''}`
                         : `${m.requiredStreak} days required`}

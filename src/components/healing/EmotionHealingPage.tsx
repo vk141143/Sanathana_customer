@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useAndroidBackHandler } from '../../lib/androidBack';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Leaf, Menu, Mountain, Scale, Sprout, X } from 'lucide-react';
 import gsap from 'gsap';
 import type { SupabaseEmotion } from '../EmotionDetailView';
@@ -142,10 +143,10 @@ function EmotionIntroCard({ section, index, emotionName, onOpen }: {
       </span>
       <span className="min-w-0 flex-1">
         {iconReady ? (
-          <span className="block font-cinzel text-[16px] font-bold text-[#f3dfa9]">
+          <span className="block font-cinzel text-[length:var(--font-reading)] font-bold text-[#f3dfa9]">
             <TextWizard variant="cinematic" text={section.title} onRevealed={revealDescription} />
           </span>
-        ) : <span className="block font-cinzel text-[16px] font-bold text-[#f3dfa9] opacity-0">{section.title}</span>}
+        ) : <span className="block font-cinzel text-[length:var(--font-reading)] font-bold text-[#f3dfa9] opacity-0">{section.title}</span>}
         {iconReady && descriptionReady ? (
           <span className="mt-1 block text-xs leading-5 text-[#cbb79d]">
             <TextWizard variant="cinematic" text={section.description} />
@@ -248,17 +249,23 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
     }
     if (view === 'step') setView('intro');
   };
+  useAndroidBackHandler(() => {
+    if (stepMenuOpen) closeStepMenu();
+    else if (view !== 'intro') goBack();
+    else onBack();
+    return true;
+  }, true, 750);
 
   if (view === 'intro') {
     return (
-      <div className="no-scrollbar fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto max-w-lg overflow-y-auto bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] text-[#f8ebd2]">
+      <div className="no-scrollbar fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto tablet-page max-w-lg overflow-y-auto bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] text-[#f8ebd2]">
         <header className="relative z-20 flex h-[68px] items-center gap-3 px-5">
           <button type="button" onClick={onBack} aria-label="Back to Emotions & Healing" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d8b16a]/25 bg-[#120b08]/45 text-[#e4bd72]">
             <ArrowLeft className="h-5 w-5" />
           </button>
         </header>
 
-        <div ref={introHeroRef} className="relative mx-auto h-[280px] max-w-lg overflow-hidden">
+        <div ref={introHeroRef} className="relative mx-auto h-[280px] tablet-page max-w-lg overflow-hidden">
           <img
             src="/em.png"
             alt=""
@@ -294,7 +301,7 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
 
   if (view === 'complete') {
     return (
-      <div className="fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto max-w-lg overflow-y-auto bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] px-5 text-center text-[#f8ebd2]">
+      <div className="fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto tablet-page max-w-lg overflow-y-auto bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] px-5 text-center text-[#f8ebd2]">
         <header className="flex items-center gap-3 py-5 text-left">
           <button type="button" onClick={goBack} aria-label="Back to Emotions & Healing" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d8b16a]/25 text-[#e4bd72]">
             <ArrowLeft className="h-5 w-5" />
@@ -317,7 +324,7 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
   const Icon = STEP_ICONS[stepIndex];
 
   return (
-    <div className="healing-reader fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto max-w-lg bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] text-[#f8ebd2]">
+    <div className="healing-reader fixed inset-x-0 bottom-[100px] top-0 z-40 mx-auto tablet-page max-w-lg bg-[radial-gradient(circle_at_top,#28180f_0%,#140d09_42%,#090706_100%)] text-[#f8ebd2]">
       <div className="flex h-full flex-col">
         <header className="shrink-0 px-5 pb-3 pt-4">
           <div className="flex items-center gap-3">
@@ -329,7 +336,7 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
         </header>
 
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 pb-24" key={`${emotion.id}:${stage.id}`}>
-          <article className="mx-auto max-w-md pb-3 pt-3" aria-labelledby="healing-stage-title">
+          <article className="mx-auto tablet-page max-w-md pb-3 pt-3" aria-labelledby="healing-stage-title">
             <div className="mb-5 flex items-center justify-center gap-3">
               <Icon className="h-7 w-7 text-[#dfb862]" strokeWidth={1.4} />
               <h2 id="healing-stage-title" className="font-cinzel text-2xl font-bold text-[#f2dc9d] healing-heading-enter" aria-live="polite">
@@ -375,13 +382,13 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
 
             {stepIndex === 1 && (
               emotion.what_it_means
-                ? <p className="text-[16px] leading-8 text-[#eadcc1] whitespace-pre-wrap">{emotion.what_it_means}</p>
+                ? <p className="text-[length:var(--font-reading)] leading-8 text-[#eadcc1] whitespace-pre-wrap">{emotion.what_it_means}</p>
                 : <EmptyContent name={emotion.name} />
             )}
 
             {stepIndex === 2 && (
               emotion.example_text
-                ? <p className="border-l border-[#d8b16a]/45 pl-5 text-[16px] leading-8 text-[#eadcc1] whitespace-pre-wrap">{emotion.example_text}</p>
+                ? <p className="border-l border-[#d8b16a]/45 pl-5 text-[length:var(--font-reading)] leading-8 text-[#eadcc1] whitespace-pre-wrap">{emotion.example_text}</p>
                 : <EmptyContent name={emotion.name} />
             )}
 
@@ -412,7 +419,7 @@ function TopicReader({ emotion, onBack, topicKind = 'emotion' }: Props) {
           </article>
         </div>
 
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] mx-auto h-0 max-w-lg">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] mx-auto h-0 tablet-page max-w-lg">
           <div className="pointer-events-auto absolute right-5 bottom-[calc(116px+env(safe-area-inset-bottom))] flex flex-col-reverse items-end gap-2">
             {stepMenuOpen && FLOAT_STEPS.map(({ title, Icon }, index) => (
               <button
